@@ -31,3 +31,79 @@
 .sl-hd__sharh, .sl-hd__two { margin-top: 8px; line-height: 1.8; color: #e8d9b8; }
 .sl__note { font-size: .88rem; line-height: 1.7; color: #9fb0d0; text-align: center; max-width: 520px; }
 @media (max-width: 420px) { .sl__grid { gap: 5px; } .sl-tile { border-radius: 16px; } .sl-tile__moon { width: 22px; height: 22px; } }
+
+/* «تعلّم معي»: بطاقتا الوضوء والصلاة في صلاتي */
+.ln-cards { width: 100%; }
+.ln-cards h2 { font-size: 1.25rem; font-weight: 800; color: var(--gold); margin-bottom: 8px; }
+.ln-cards__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ln-card { position: relative; display: grid; border-radius: 22px; overflow: hidden; background: #cfe3fb; border: 2px solid rgba(255, 215, 122, .45); box-shadow: 0 8px 18px rgba(0, 0, 0, .35); animation: door-in .7s var(--ease-out) backwards; animation-delay: calc(var(--i) * 120ms + 300ms); transition: transform .15s; }
+.ln-card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.ln-card span { display: grid; gap: 2px; padding: 8px 10px 10px; background: linear-gradient(180deg, rgba(10, 22, 48, .82), rgba(10, 22, 48, .95)); }
+.ln-card b { font-size: 1.15rem; font-weight: 800; color: var(--gold); }
+.ln-card small { font-size: .8rem; font-weight: 700; color: #cfe0f5; }
+.ln-card__badge { position: absolute; top: 8px; left: 8px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font-style: normal; color: #6b4a10; background: radial-gradient(circle at 40% 40%, #fffbe6, #ffd77a 70%); box-shadow: 0 0 14px rgba(255, 215, 122, .8); }
+.ln-card:active { transform: scale(.96); }
+
+/* صفحة الدرس */
+.ln { max-width: 680px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.ln .page__head { margin-bottom: 0; }
+.ln-why, .ln-step, .ln-quiz { padding: 14px; border-radius: 24px; background: rgba(10, 22, 48, .6); border: 2px solid rgba(255, 215, 122, .25); }
+.ln-why__text { line-height: 1.8; color: #e8d9b8; font-weight: 700; }
+.ln-why__hd { margin-top: 6px; font-size: 1.1rem; line-height: 1.9; font-weight: 800; color: #fff4cf; }
+.ln-why small { color: #d9c9a8; font-weight: 800; }
+.ln-step { display: grid; gap: 12px; }
+@media (min-width: 640px) { .ln-step { grid-template-columns: 1fr 1fr; align-items: center; } .ln-step__nav, .ln-dots { grid-column: 1 / -1; } }
+.ln-step__media { position: relative; border-radius: 20px; overflow: hidden; background: #cfe3fb; aspect-ratio: 1; box-shadow: inset 0 0 0 2px rgba(255, 215, 122, .4); }
+.ln-step__media video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ln-step__n { position: absolute; top: 8px; right: 8px; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 800; color: #fff4cf; background: rgba(10, 22, 48, .78); }
+.ln-step__body { display: grid; gap: 8px; align-content: start; }
+.ln-step__body.is-in { animation: word-in .5s var(--ease-out); }
+.ln-step__tag { justify-self: start; max-width: none; color: var(--teal-soft); }
+.ln-step h2 { font-size: clamp(1.5rem, 6vw, 2rem); font-weight: 800; color: var(--gold); }
+.ln-step__lines p { font-size: 1.1rem; line-height: 1.9; font-weight: 700; color: #fff4cf; }
+.ln-step__src { color: #b9c6e0; font-weight: 700; line-height: 1.7; }
+.ln-step__nav { display: flex; gap: 10px; justify-content: space-between; }
+.ln-step__nav .btn { flex: 1; }
+.ln-step__nav .btn:disabled { opacity: .4; }
+.ln-dots { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; list-style: none; padding: 0; }
+.ln-dots button { width: 34px; height: 34px; border-radius: 50%; font: inherit; font-weight: 800; font-size: .85rem; color: #cfe0f5; background: rgba(255, 255, 255, .06); border: 2px solid rgba(255, 244, 207, .25); cursor: pointer; }
+.ln-dots button.is-seen { border-color: rgba(255, 215, 122, .7); color: var(--gold); }
+.ln-dots button.is-now { background: var(--gold); color: #3a2a08; border-color: #fff4cf; box-shadow: 0 0 12px rgba(255, 215, 122, .7); }
+.ln-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.ln-quiz-btn.is-call { animation: ln-call 1.2s ease-in-out infinite; }
+@keyframes ln-call { 50% { box-shadow: 0 0 0 6px rgba(255, 215, 122, .35), 0 0 26px rgba(255, 215, 122, .7); } }
+.ln-film video { width: 100%; border-radius: 20px; display: block; background: #000; }
+.ln__siraj { display: grid; justify-items: center; }
+.ln__siraj .siraj { width: clamp(70px, 18vw, 96px); }
+.ln__note { font-size: .88rem; line-height: 1.7; color: #9fb0d0; text-align: center; }
+
+/* الاختبار */
+.ln-quiz { display: grid; gap: 10px; }
+.ln-quiz__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ln-quiz__head b { font-size: 1.2rem; color: var(--gold); }
+.ln-q { display: grid; gap: 12px; justify-items: center; animation: word-in .45s var(--ease-out); }
+.ln-q__prompt { font-size: 1.3rem; font-weight: 800; line-height: 1.7; text-align: center; color: #fff4cf; }
+.ln-q__pic { width: min(200px, 60%); border-radius: 18px; }
+.ln-q__opts { display: grid; gap: 8px; width: 100%; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.ln-q__opts.is-pics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ln-q__opt { min-height: 56px; padding: 10px; border-radius: 18px; font: inherit; font-size: 1.1rem; font-weight: 800; color: #fff4cf; background: rgba(60, 96, 160, .4); border: 2px solid rgba(255, 233, 168, .35); cursor: pointer; transition: transform .15s, background .3s; }
+.ln-q__opts.is-pics .ln-q__opt { padding: 4px; background: #cfe3fb; }
+.ln-q__opt img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 14px; display: block; }
+.ln-q__opt:active { transform: scale(.95); }
+.ln-q__opt.is-right { background: rgba(95, 214, 200, .35); border-color: var(--teal); box-shadow: 0 0 18px rgba(95, 214, 200, .6); }
+.ln-q__opt.is-wrong { animation: ln-shake .4s; border-color: #ff9a8a; }
+@keyframes ln-shake { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
+.ln-q__why { min-height: 1.5em; font-weight: 800; color: var(--teal-soft); text-align: center; line-height: 1.7; }
+.ln-res { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.ln-res__score { font-size: 1.3rem; font-weight: 800; color: var(--gold); }
+.ln-res__msg { font-weight: 700; color: #fff4cf; line-height: 1.7; }
+
+/* الشهادة */
+.ln-cert { width: 100%; display: grid; gap: 6px; justify-items: center; animation: door-in .8s var(--ease-out); }
+.ln-cert__frame { width: 100%; display: grid; gap: 6px; justify-items: center; text-align: center; padding: 22px 16px; border-radius: 22px; color: #3a2a08; background: linear-gradient(180deg, #fffaf0, #fff0c8); border: 4px double #c9a24a; box-shadow: 0 10px 30px rgba(0, 0, 0, .4), 0 0 30px rgba(255, 215, 122, .45); }
+.ln-cert__star { font-size: 2.2rem; color: #e9b94f; text-shadow: 0 0 12px rgba(233, 185, 79, .8); }
+.ln-cert__frame b { font-size: 1.6rem; font-weight: 800; color: #8f6b22; }
+.ln-cert__frame strong { font-size: 1.8rem; font-weight: 800; color: #16305a; }
+.ln-cert__line { font-weight: 700; line-height: 1.7; }
+.ln-cert__frame small { font-weight: 800; color: #a47b2a; }
+.ln-cert figcaption { font-size: .85rem; color: #9fb0d0; }

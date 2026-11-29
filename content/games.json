@@ -11238,6 +11238,12 @@
       "name": "الحبشة",
       "x": 222,
       "y": 420
+    },
+    {
+      "id": "fars",
+      "name": "بلاد فارس",
+      "x": 384,
+      "y": 182
     }
   ],
   "map_questions": [
@@ -11375,6 +11381,371 @@
       "story": "ata-alsitr",
       "place": "makkah",
       "why": "كان عطاء مفتي مكة، ورأى المرأة الصابرة عند ستر الكعبة."
+    },
+    {
+      "story": "khadija-alghita",
+      "place": "makkah",
+      "why": "نزل الوحي على النبي ﷺ في غار حراء بمكة، فرجع إلى خديجة في بيتها بمكة."
+    },
+    {
+      "story": "asma-alnitaq",
+      "place": "makkah",
+      "why": "صنعت أسماء طعام الهجرة في بيت أبي بكر بمكة، قبل الخروج إلى المدينة."
+    },
+    {
+      "story": "abudharr-alasa",
+      "place": "makkah",
+      "why": "جاء أبو ذر إلى مكة يبحث عن النبي ﷺ، فأسلم فيها."
+    },
+    {
+      "story": "zaydamr-alkaba",
+      "place": "makkah",
+      "why": "كان زيد بن عمرو يسند ظهره إلى الكعبة في مكة."
+    },
+    {
+      "story": "muhammad-alqamar",
+      "place": "makkah",
+      "why": "انشقّ القمر والنبي ﷺ في مكة."
+    },
+    {
+      "story": "muhammad-alrakwa",
+      "place": "makkah",
+      "why": "الحديبية قريبة من مكة، وفيها نبع الماء من بين أصابع النبي ﷺ."
+    },
+    {
+      "story": "ummsalama-alkhayma",
+      "place": "makkah",
+      "why": "كان صلح الحديبية قرب مكة، وفيه نصحت أم سلمة بالرأي الحكيم."
+    },
+    {
+      "story": "ummfadl-alqadah",
+      "place": "makkah",
+      "why": "كان قدح اللبن يوم عرفة، وعرفة قرب مكة."
+    },
+    {
+      "story": "ummhani-alaman",
+      "place": "makkah",
+      "why": "كان ذلك يوم فتح مكة، في بيت أم هانئ."
+    },
+    {
+      "story": "sawda-alshann",
+      "place": "makkah",
+      "why": "استأذنت سودة في المزدلفة أيام الحج، والمزدلفة قرب مكة."
+    },
+    {
+      "story": "khathamiyya-alhajj",
+      "place": "makkah",
+      "why": "سألت الخثعمية النبي ﷺ في حجة الوداع، قرب مكة."
+    },
+    {
+      "story": "hind-alkhiba",
+      "place": "makkah",
+      "why": "كانت هند في مكة، وأسلمت بعد فتحها."
+    },
+    {
+      "story": "safiyya-almiftah",
+      "place": "makkah",
+      "why": "كانت صفية بنت شيبة من أهل مفتاح الكعبة في مكة."
+    },
+    {
+      "story": "aishasaad-alfirash",
+      "place": "makkah",
+      "why": "عاد النبي ﷺ سعدًا وهو مريض في مكة."
+    },
+    {
+      "story": "karima-alqindil",
+      "place": "makkah",
+      "why": "روت كريمة صحيح البخاري عند المسجد الحرام في مكة."
+    },
+    {
+      "story": "yahya-ibnyamar",
+      "place": "makkah",
+      "why": "لقي يحيى بن يعمر ابنَ عمر في المسجد الحرام بمكة."
+    },
+    {
+      "story": "musab-alburda",
+      "place": "madina",
+      "why": "أرسل النبي ﷺ مصعبًا إلى المدينة يعلّم أهلها القرآن."
+    },
+    {
+      "story": "anas-albab",
+      "place": "madina",
+      "why": "خدم أنس النبي ﷺ عشر سنين في المدينة."
+    },
+    {
+      "story": "abuhurayra-alsuffa",
+      "place": "madina",
+      "why": "كانت الصُّفّة في مسجد النبي ﷺ بالمدينة."
+    },
+    {
+      "story": "ummsulaym-alkhimar",
+      "place": "madina",
+      "why": "كانت أم سليم من الأنصار أهل المدينة."
+    },
+    {
+      "story": "said-alsariya",
+      "place": "madina",
+      "why": "السارية في المسجد النبوي بالمدينة، وكان سعيد عالم المدينة."
+    },
+    {
+      "story": "urwa-alhilal",
+      "place": "madina",
+      "why": "كان عروة من علماء المدينة، يتعلّم من خالته عائشة."
+    },
+    {
+      "story": "amra-aljidar",
+      "place": "madina",
+      "why": "تعلّمت عمرة في بيت عائشة بالمدينة."
+    },
+    {
+      "story": "abutalha-alsiraj",
+      "place": "madina",
+      "why": "كان أبو طلحة من الأنصار، وبستانه بيرحاء في المدينة."
+    },
+    {
+      "story": "ibnumar-alnakhla",
+      "place": "madina",
+      "why": "كان مجلس النخلة مع النبي ﷺ في المدينة."
+    },
+    {
+      "story": "abdurrahman-alsouq",
+      "place": "madina",
+      "why": "لما هاجر عبد الرحمن قال: دلّوني على السوق، فدلّوه على سوق المدينة."
+    },
+    {
+      "story": "hudhayfa-alrih",
+      "place": "madina",
+      "why": "كانت ليلة الأحزاب والمسلمون يحمون المدينة بالخندق."
+    },
+    {
+      "story": "saadmuadh-alkhayma",
+      "place": "madina",
+      "why": "ضُربت لسعد خيمة في المسجد النبوي بالمدينة."
+    },
+    {
+      "story": "ammar-allabina",
+      "place": "madina",
+      "why": "كان عمار يحمل اللَّبِن لبناء المسجد النبوي في المدينة."
+    },
+    {
+      "story": "ummkulthum-altariq",
+      "place": "madina",
+      "why": "هاجرت أم كلثوم من مكة إلى المدينة."
+    },
+    {
+      "story": "jabir-alburma",
+      "place": "madina",
+      "why": "كان طعام البُرمة يوم حفر الخندق حول المدينة."
+    },
+    {
+      "story": "qamma-almiknasa",
+      "place": "madina",
+      "why": "كانت تقمّ المسجد النبوي في المدينة."
+    },
+    {
+      "story": "salim-alshamla",
+      "place": "madina",
+      "why": "كان سالم بن عبد الله من فقهاء المدينة."
+    },
+    {
+      "story": "qasim-alqindil",
+      "place": "madina",
+      "why": "كان القاسم بن محمد من فقهاء المدينة."
+    },
+    {
+      "story": "ubaydullah-aldalw",
+      "place": "madina",
+      "why": "كان عبيد الله من فقهاء المدينة السبعة."
+    },
+    {
+      "story": "ata-yasar-alsouq",
+      "place": "madina",
+      "why": "سوق المدينة، وفيه وُصف النبي ﷺ أنه ليس صخّابًا في الأسواق."
+    },
+    {
+      "story": "zaynalabidin-alsajjada",
+      "place": "madina",
+      "why": "عاش علي بن الحسين في المدينة."
+    },
+    {
+      "story": "safiyya-alabaa",
+      "place": "khaybar",
+      "why": "كانت صفية من خيبر، وحملها النبي ﷺ معه في طريق العودة منها."
+    },
+    {
+      "story": "ummdarda-alataba",
+      "place": "sham",
+      "why": "عاشت أم الدرداء في دمشق بالشام."
+    },
+    {
+      "story": "kathir-hims",
+      "place": "sham",
+      "why": "حمص مدينة في الشام، وفيها كان كثير بن مرة."
+    },
+    {
+      "story": "kurayb-alhilal",
+      "place": "sham",
+      "why": "ذهب كريب إلى الشام فرأى الهلال فيها."
+    },
+    {
+      "story": "karimadimashq-albustan",
+      "place": "sham",
+      "why": "كان بستان الميطور قرب دمشق في الشام."
+    },
+    {
+      "story": "usama-alraya",
+      "place": "sham",
+      "why": "أمّر النبي ﷺ أسامة على جيش يخرج إلى الشام."
+    },
+    {
+      "story": "sirin-alsilsila",
+      "place": "iraq",
+      "why": "عاش محمد بن سيرين في البصرة بالعراق."
+    },
+    {
+      "story": "muadha-aldoha",
+      "place": "iraq",
+      "why": "عاشت معاذة العدوية في البصرة بالعراق."
+    },
+    {
+      "story": "hafsasirin-almushaf",
+      "place": "iraq",
+      "why": "عاشت حفصة بنت سيرين في البصرة بالعراق."
+    },
+    {
+      "story": "rabia-albab",
+      "place": "iraq",
+      "why": "عاشت رابعة العدوية في البصرة بالعراق."
+    },
+    {
+      "story": "rabi-alkhabis",
+      "place": "iraq",
+      "why": "كان الربيع بن خثيم من أهل الكوفة بالعراق."
+    },
+    {
+      "story": "ubayda-alsiraj",
+      "place": "iraq",
+      "why": "كان عبيدة السلماني من علماء الكوفة بالعراق."
+    },
+    {
+      "story": "sulami-almushaf",
+      "place": "iraq",
+      "why": "علّم أبو عبد الرحمن السلمي القرآن في مسجد الكوفة بالعراق."
+    },
+    {
+      "story": "ribi-alasa",
+      "place": "iraq",
+      "why": "كان ربعي بن حراش من أهل الكوفة بالعراق."
+    },
+    {
+      "story": "mahamili-almizan",
+      "place": "iraq",
+      "why": "كانت أمة الواحد تفتي في بغداد بالعراق."
+    },
+    {
+      "story": "shuhda-baghdad",
+      "place": "iraq",
+      "why": "كانت شهدة مسندة بغداد في العراق."
+    },
+    {
+      "story": "salman-althurayya",
+      "place": "fars",
+      "why": "سلمان من رامهرمز في بلاد فارس، ثم جاء إلى المدينة."
+    },
+    {
+      "story": "warkaniyya-alamali",
+      "place": "fars",
+      "why": "عاشت عائشة الوركانية في أصبهان ببلاد فارس."
+    },
+    {
+      "story": "jawzdaniyya-almujam",
+      "place": "fars",
+      "why": "جوزدان قرية قرب أصبهان في بلاد فارس."
+    },
+    {
+      "story": "afifa-alshama",
+      "place": "fars",
+      "why": "كانت عفيفة مسندة أصبهان في بلاد فارس."
+    },
+    {
+      "story": "jafar-aluka",
+      "place": "habasha",
+      "why": "هاجر جعفر بالمسلمين إلى الحبشة."
+    },
+    {
+      "story": "ummhabiba-alsiraj",
+      "place": "habasha",
+      "why": "هاجرت أم حبيبة إلى الحبشة."
+    },
+    {
+      "story": "najashi-alshira",
+      "place": "habasha",
+      "why": "النجاشي ملك الحبشة، وآوى المسلمين المهاجرين."
+    },
+    {
+      "story": "ummkhalid-alqamis",
+      "place": "habasha",
+      "why": "جاءت أم خالد من الحبشة وهي صغيرة."
+    },
+    {
+      "story": "abumusa-althawb",
+      "place": "habasha",
+      "why": "ركب أبو موسى السفينة من اليمن فألقتهم إلى الحبشة."
+    },
+    {
+      "story": "mumin-alqasr",
+      "place": "misr",
+      "why": "كان قصر فرعون في مصر."
+    },
+    {
+      "story": "sahara-alhibal",
+      "place": "misr",
+      "why": "جمع فرعون السحرة في مصر أمام موسى."
+    },
+    {
+      "story": "ummmusa-altabut",
+      "place": "misr",
+      "why": "ألقت أم موسى التابوت في نهر النيل بمصر."
+    },
+    {
+      "story": "ukhtmusa-alqasab",
+      "place": "misr",
+      "why": "تتبّعت أخت موسى التابوت على النيل في مصر."
+    },
+    {
+      "story": "yusuf-alsanabil",
+      "place": "misr",
+      "why": "كان يوسف على خزائن مصر في سنوات القحط."
+    },
+    {
+      "story": "shuayb-almizan",
+      "place": "madyan",
+      "why": "أرسل الله شعيبًا إلى أهل مدين."
+    },
+    {
+      "story": "saba-alarsh",
+      "place": "saba",
+      "why": "كانت الملكة تحكم سبأ في اليمن."
+    },
+    {
+      "story": "uways-alqafila",
+      "place": "saba",
+      "why": "كان أويس من أهل اليمن، وسأل عنه عمر قوافل اليمن."
+    },
+    {
+      "story": "muadh-ufayr",
+      "place": "saba",
+      "why": "بعث النبي ﷺ معاذًا إلى اليمن معلّمًا."
+    },
+    {
+      "story": "tawus-alsahar",
+      "place": "saba",
+      "why": "كان طاوس عالم اليمن."
+    },
+    {
+      "story": "imran-almihrab",
+      "place": "quds",
+      "why": "كان محراب مريم في بيت المقدس."
     }
   ],
   "map_levels": [
@@ -11455,6 +11826,77 @@
     {
       "places": "all",
       "random": 6
+    },
+    {
+      "places": [
+        "makkah",
+        "madina",
+        "khaybar",
+        "habasha"
+      ],
+      "stories": [
+        "khadija-alghita",
+        "musab-alburda",
+        "jafar-aluka",
+        "safiyya-alabaa",
+        "ummhani-alaman",
+        "abuhurayra-alsuffa"
+      ]
+    },
+    {
+      "places": [
+        "makkah",
+        "madina",
+        "quds",
+        "misr",
+        "madyan",
+        "saba"
+      ],
+      "stories": [
+        "mumin-alqasr",
+        "shuayb-almizan",
+        "saba-alarsh",
+        "imran-almihrab",
+        "ummmusa-altabut",
+        "yusuf-alsanabil"
+      ]
+    },
+    {
+      "places": [
+        "makkah",
+        "madina",
+        "sham",
+        "iraq",
+        "saba",
+        "fars"
+      ],
+      "stories": [
+        "salman-althurayya",
+        "sirin-alsilsila",
+        "ummdarda-alataba",
+        "uways-alqafila",
+        "kathir-hims",
+        "rabia-albab"
+      ]
+    },
+    {
+      "places": "all",
+      "stories": [
+        "warkaniyya-alamali",
+        "kurayb-alhilal",
+        "tawus-alsahar",
+        "najashi-alshira",
+        "shuhda-baghdad",
+        "ummfadl-alqadah"
+      ]
+    },
+    {
+      "places": "all",
+      "random": 8
+    },
+    {
+      "places": "all",
+      "random": 10
     }
   ]
 }
