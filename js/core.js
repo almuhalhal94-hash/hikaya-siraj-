@@ -3,16 +3,60 @@
 const KEY = 'hikaya-siraj:v1';
 const defaults = { name: '', sound: true, stars: 0, lastStory: '', completed: [], days: [], badges: [], adhkar: null, adhkarTotal: { morning: 0, evening: 0 }, games: {}, house: [], decor: {}, decorSeen: [], met: [], gift: '', shelf: '' };
 
-function read() {
-  try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
+// ملف لكل طفل: قائمة الأطفال في KIDS، وحالة كل طفل في مفتاح خاص (الطفل الأول يبقى على KEY القديم).
+const KIDS = 'hikaya-siraj:kids';
+export const KID_COLORS = ['#ffd77a', '#5fd6c8', '#ff9fb8', '#b9a2ff', '#7ec8ff', '#9fe07a', '#ffb35c'];
+export const KID_SIGNS = ['star', 'moon', 'drop', 'leaf', 'flower', 'heart'];
+export const kidKey = id => (id === 'k1' ? KEY : `${KEY}:${id}`);
+
+function readKids() {
+  try {
+    const k = JSON.parse(localStorage.getItem(KIDS) || 'null');
+    if (k && Array.isArray(k.list) && k.list.length) return k;
+  } catch { /* تخزين غير متاح */ }
+  let name = '';
+  try { name = JSON.parse(localStorage.getItem(KEY) || '{}').name || ''; } catch { /* */ }
+  return { list: [{ id: 'k1', name, color: KID_COLORS[0], sign: 'star' }], cur: 'k1' };
+}
+
+/** حالة طفل محفوظة (للوحة الأهل وصفحة الأطفال). */
+export function readKid(id) {
+  try { return { ...defaults, ...JSON.parse(localStorage.getItem(kidKey(id)) || '{}') }; }
   catch { return { ...defaults }; }
 }
 
+export const kids = {
+  data: readKids(),
+  get list() { return this.data.list; },
+  get current() { return this.data.list.find(k => k.id === this.data.cur) || this.data.list[0]; },
+  save() { try { localStorage.setItem(KIDS, JSON.stringify(this.data)); } catch { /* */ } },
+  update(id, patch) {
+    const k = this.data.list.find(x => x.id === id);
+    if (k) { Object.assign(k, patch); this.save(); }
+    if (id === this.current.id && 'name' in patch && store.state.name !== patch.name) store.set({ name: patch.name });
+  },
+  /** يبدّل الطفل ويعيد تحميل الموقع على الرئيسية. */
+  use(id) { this.data.cur = id; this.save(); location.hash = '#/'; location.reload(); },
+  add({ name, color, sign }) {
+    const id = 'k' + Date.now().toString(36);
+    this.data.list.push({ id, name, color, sign });
+    try { localStorage.setItem(kidKey(id), JSON.stringify({ name, sound: store.state.sound })); } catch { /* */ }
+    this.use(id);
+  },
+  remove(id) {
+    if (this.data.list.length < 2) return;
+    this.data.list = this.data.list.filter(k => k.id !== id);
+    try { localStorage.removeItem(kidKey(id)); } catch { /* */ }
+    this.use(this.data.list[0].id);
+  }
+};
+
 export const store = {
-  state: read(),
+  state: readKid(kids.current.id),
   set(patch) {
     Object.assign(this.state, patch);
-    try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch { /* تخزين غير متاح */ }
+    try { localStorage.setItem(kidKey(kids.current.id), JSON.stringify(this.state)); } catch { /* تخزين غير متاح */ }
+    if ('name' in patch && kids.current.name !== patch.name) { kids.current.name = patch.name; kids.save(); }
     return this.state;
   }
 };

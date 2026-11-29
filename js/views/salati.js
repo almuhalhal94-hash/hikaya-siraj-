@@ -4,6 +4,7 @@ import { store, fill, html, num, dayKey, pick } from '../core.js';
 import { createSiraj } from '../siraj.js';
 import { sparkle } from '../sky.js';
 import { sfx } from '../audio.js';
+import learn, { learnCards } from './learn.js';
 
 const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // سماء كل صلاة: الفجر، الظهر، العصر، المغرب، العشاء
@@ -24,7 +25,9 @@ const mine = () => store.state.salati || { days: {}, stars: [] };
 /** مفتاح يوم بإزاحة عن اليوم. */
 const keyAt = off => { const n = new Date(); return dayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() + off)); };
 
-export default function salati(el, { ui, lines }) {
+export default async function salati(el, ctx) {
+  const { ui, lines, args = [] } = ctx;
+  if (args[0]) return learn(el, ctx, args[0]);
   const t = ui.salati, today = dayKey();
   const page = html(`
     <section class="page sl">
@@ -36,6 +39,7 @@ export default function salati(el, { ui, lines }) {
       <span class="chip sl__count"></span>
       <div class="sl__grid"></div>
       <p class="sl__msg" aria-live="polite"></p>
+      <div class="sl__learn"></div>
       <section class="sl-week"><h2></h2><div class="sl-week__rows"></div><p class="sl-week__streak"></p></section>
       <section class="sl-hd"><h2></h2><p class="sl-hd__text"></p><small class="sl-hd__src"></small><p class="sl-hd__sharh"></p><p class="sl-hd__two"></p></section>
       <p class="sl__note"></p>
@@ -113,6 +117,7 @@ export default function salati(el, { ui, lines }) {
     $('.sl-week__streak').textContent = fill(t.streak, { n: num(n) });
   }
 
+  $('.sl__learn').replaceWith(await learnCards(ui));
   paint();
   el.append(page);
 }

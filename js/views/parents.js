@@ -3,6 +3,7 @@ import { html, reducedMotion, content, num } from '../core.js';
 import { createSiraj } from '../siraj.js';
 import { sparkle } from '../sky.js';
 import { sfx } from '../audio.js';
+import dashboard from './dashboard.js';
 
 // الشهود الثلاثة في الإعلان (رسم بالكود، بلا أشخاص).
 const ART = {
@@ -39,6 +40,7 @@ export default async function parents(el, { ui, go }) {
         <a class="backlink" href="#/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></a>
         <h1></h1><p></p>
       </header>
+      <div class="pa__dash"></div>
       <div class="promo" role="img">
         <i class="promo__bar promo__bar--t"></i><i class="promo__bar promo__bar--b"></i>
         <div class="promo__stars"></div>
@@ -135,6 +137,7 @@ export default async function parents(el, { ui, go }) {
     $('.pa__shelves').append(d);
   });
 
+  $('.pa__dash').replaceWith(await dashboard(ui));
   el.append(page);
-  return () => timers.forEach(clearTimeout);
+  return () => { timers.forEach(clearTimeout); page.querySelectorAll('video').forEach(v => v.pause()); };
 }

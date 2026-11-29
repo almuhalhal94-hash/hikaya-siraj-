@@ -1,0 +1,36 @@
+/* «أطفالي»: ملف لكل طفل بفانوس بلونه وعلامته */
+#nameChip { display: inline-flex; align-items: center; gap: 6px; border-color: color-mix(in srgb, var(--kid, #ffd77a) 70%, transparent); color: var(--kid, var(--gold)); }
+#nameChip[hidden] { display: none; }
+#nameChip .kid-sign { width: 20px; height: 20px; flex: none; filter: drop-shadow(0 0 6px var(--kid, #ffd77a)); }
+.kd { max-width: 640px; display: grid; gap: 14px; }
+.kd .page__head { margin-bottom: 0; }
+.kd__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.kd-card { --kid: #ffd77a; position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 12px 8px 14px; border-radius: 26px; font: inherit; color: var(--cream); cursor: pointer; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--kid) 22%, transparent), rgba(10, 22, 48, .7) 70%); border: 2px solid color-mix(in srgb, var(--kid) 45%, transparent); box-shadow: 0 8px 18px rgba(0, 0, 0, .35); animation: door-in .7s var(--ease-out) backwards; animation-delay: calc(var(--i) * 100ms + 200ms); transition: transform .15s; }
+.kd-card:active { transform: scale(.95); }
+.kd-card.is-now { border-color: var(--kid); box-shadow: 0 8px 18px rgba(0, 0, 0, .35), 0 0 26px color-mix(in srgb, var(--kid) 55%, transparent); }
+.kd-card .kid-lantern { width: 84px; filter: drop-shadow(0 0 14px var(--kid)); animation: kd-float 4s ease-in-out infinite; animation-delay: calc(var(--i) * -.7s); }
+@keyframes kd-float { 50% { translate: 0 -5px; } }
+.kd-card b { font-size: 1.3rem; font-weight: 800; color: var(--kid); }
+.kd-card__stats { font-size: .85rem; font-weight: 700; color: #cfe0f5; white-space: pre; }
+.kd-card__now { font-style: normal; font-size: .78rem; font-weight: 800; color: #9fb0d0; }
+.kd-card.is-now .kd-card__now { color: var(--teal-soft); }
+.kd-card--add { border-style: dashed; border-color: rgba(255, 244, 207, .35); background: rgba(10, 22, 48, .45); justify-content: center; align-content: center; min-height: 190px; }
+.kd-card--add b { color: var(--gold); }
+.kd-card__ring { width: 58px; height: 58px; border-radius: 50%; border: 3px dashed rgba(255, 215, 122, .6); box-shadow: inset 0 0 18px rgba(255, 215, 122, .25); animation: kd-float 3s ease-in-out infinite; }
+.kd-form { padding: 16px; border-radius: 26px; background: rgba(10, 22, 48, .72); border: 2px solid rgba(255, 215, 122, .3); animation: word-in .5s var(--ease-out); }
+.kd-form form { display: grid; gap: 10px; justify-items: center; }
+.kd-form form.is-shake { animation: ln-shake .4s; }
+.kd-form__preview .kid-lantern { width: 96px; }
+.kd-form h2 { font-size: 1.3rem; font-weight: 800; color: var(--gold); }
+.kd-form .namebox__input { width: 100%; max-width: 320px; }
+.kd-form__label { font-weight: 800; color: #cfe0f5; }
+.kd-form__colors, .kd-form__signs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.kd-sw { width: 40px; height: 40px; border-radius: 50%; background: var(--c); border: 3px solid rgba(10, 22, 48, .8); cursor: pointer; box-shadow: 0 0 0 2px rgba(255, 255, 255, .15); }
+.kd-sw[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff4cf, 0 0 16px var(--c); transform: scale(1.1); }
+.kd-sg { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: rgba(255, 255, 255, .06); border: 2px solid rgba(255, 244, 207, .2); cursor: pointer; }
+.kd-sg .kid-sign { width: 28px; height: 28px; }
+.kd-sg[aria-pressed="true"] { border-color: #fff4cf; background: rgba(255, 244, 207, .14); }
+.kd-form__acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.kd-del { margin-top: 4px; font: inherit; font-size: .85rem; font-weight: 800; color: #ffb0a0; background: none; border: none; text-decoration: underline; cursor: pointer; }
+.kd-del.is-armed { color: #fff; background: #b8483c; border-radius: 12px; padding: 6px 12px; text-decoration: none; }
+.kd__note { font-size: .88rem; line-height: 1.7; color: #9fb0d0; text-align: center; }
