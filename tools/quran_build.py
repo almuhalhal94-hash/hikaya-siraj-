@@ -7,7 +7,7 @@ import json, os, ssl, subprocess, unicodedata, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-SURAHS = [1] + list(range(78, 115))  # الفاتحة وجزء عمّ
+SURAHS = [1] + list(range(67, 115))  # الفاتحة وجزء تبارك وجزء عمّ
 CACHE = Path('/tmp/quran-cache'); OUT = Path('assets/quran')
 BISM = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'
 ctx = ssl.create_default_context(cafile=os.environ.get('SSL_CERT_FILE') or '/root/.ccr/ca-bundle.crt') if os.path.exists('/root/.ccr/ca-bundle.crt') else ssl.create_default_context()

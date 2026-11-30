@@ -107,3 +107,7 @@
 .ln-cert__line { font-weight: 700; line-height: 1.7; }
 .ln-cert__frame small { font-weight: 800; color: #a47b2a; }
 .ln-cert figcaption { font-size: .85rem; color: #9fb0d0; }
+.ln-snd { position: absolute; bottom: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px 7px 10px; border: 0; border-radius: 999px; font: inherit; font-size: .85rem; font-weight: 800; color: #14284f; background: #ffd77a; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); cursor: pointer; animation: ln-snd-call 1.6s ease-in-out 3; }
+.ln-snd svg { width: 20px; height: 20px; }
+.ln-snd.is-on { color: #fff4cf; background: rgba(10, 22, 48, .78); animation: none; }
+@keyframes ln-snd-call { 50% { transform: scale(1.08); } }
