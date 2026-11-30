@@ -51,7 +51,7 @@ export default async function learn(el, { ui }, id) {
       </header>
       <article class="ln-why"><p class="ln-why__text"></p><p class="ln-why__hd"></p><small></small></article>
       <section class="ln-step" aria-live="polite">
-        <div class="ln-step__media"><video muted loop playsinline autoplay preload="auto"></video><span class="ln-step__n"></span></div>
+        <div class="ln-step__media"><video muted loop playsinline autoplay preload="auto"></video><span class="ln-step__n"></span><button class="ln-snd" type="button" aria-pressed="false"></button></div>
         <div class="ln-step__body">
           <span class="chip ln-step__tag"></span>
           <h2></h2>
@@ -74,13 +74,27 @@ export default async function learn(el, { ui }, id) {
   $('.ln-why__text').textContent = L.why.text + (L.why.quran ? ` (${L.why.quran})` : '');
   $('.ln-why__hd').textContent = `${t.prophet_said} ${L.why.hadith}`;
   $('.ln-why small').textContent = L.why.src;
-  $('.ln-prev').textContent = t.prev; $('.ln-film-btn').textContent = t.film; $('.ln-quiz-btn').textContent = t.quiz;
+  $('.ln-prev').textContent = t.prev; $('.ln-film-btn').textContent = fill(t.film, { x: L.film_name }); $('.ln-quiz-btn').textContent = t.quiz;
   $('.ln__note').textContent = t.note;
   const siraj = createSiraj({ label: ui.common.siraj });
   $('.ln__siraj').append(siraj.el);
   siraj.say(name ? fill(t.hello, { name }) : t.hello_anon);
 
-  const vid = $('.ln-step__media video');
+  const vid = $('.ln-step__media video'), snd = $('.ln-snd');
+  // الصوت يبدأ مكتومًا (شرط التشغيل التلقائي في الجوال)، ولمسة الزر تفتحه: لمسة الطفل تسمح بالصوت في iOS وأندرويد.
+  const SPK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>';
+  const paintSnd = () => {
+    const on = !vid.muted;
+    snd.innerHTML = SPK + (on ? '<path d="M16 8.5q2 3.5 0 7M18.5 6q4 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' : '</svg>');
+    snd.setAttribute('aria-pressed', String(on)); snd.setAttribute('aria-label', on ? t.sound_off : t.sound_on);
+    snd.classList.toggle('is-on', on); snd.querySelector('svg').insertAdjacentHTML('afterend', `<span>${on ? t.sound_off : t.sound_on}</span>`);
+  };
+  snd.addEventListener('click', () => {
+    vid.muted = !vid.muted; vid.loop = vid.muted;
+    if (!vid.muted) { vid.currentTime = 0; }
+    vid.play().catch(() => {}); paintSnd();
+  });
+  paintSnd();
   const dots = steps.map((s, i) => {
     const li = html('<li><button type="button"></button></li>');
     const b = li.firstElementChild;
@@ -123,7 +137,7 @@ export default async function learn(el, { ui }, id) {
     const box = $('.ln-film'), v = box.querySelector('video');
     if (box.hidden) {
       box.hidden = false; v.poster = `${L.dir}/film.jpg`; v.src = `${L.dir}/film.mp4`;
-      vid.pause(); v.play().catch(() => {}); save(id, { film: 1 });
+      vid.pause(); v.muted = false; v.volume = 1; v.play().catch(() => {}); save(id, { film: 1 });
       box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else { v.pause(); box.hidden = true; vid.play().catch(() => {}); }
   });
