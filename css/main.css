@@ -254,7 +254,7 @@ body:not(.is-ready) #view, body:not(.is-ready) .topbar { opacity: 0; }
 /* ——— شاشات أوسع ——— */
 @media (min-width: 760px) {
   .doors { grid-template-columns: repeat(4, 1fr); width: min(100%, 980px); gap: 26px; }
-  .door:last-child:nth-child(odd) { grid-column: auto; width: auto; }
+  .door:last-child:nth-child(odd) { grid-column: auto; width: auto; justify-self: stretch; }
   .door:nth-child(n+5):last-child { grid-column: auto; }
   .siraj { width: 150px; }
   .bubble { font-size: 1.4rem; padding: 14px 28px; }
