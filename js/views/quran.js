@@ -24,6 +24,10 @@ const plain = name => short(name).replace(/ۡ/g, 'ْ'); // اسم السورة �
 const bare = s => s.normalize('NFKD').replace(/[ً-ٰٟۖ-ۭـ]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
 const key3 = n => String(n).padStart(3, '0');
 const mine = () => store.state.quran || {};
+// صفحة المعاينة تمنع أي صوت من خارجها؛ نعرف ذلك من حدث منع السياسة فنقول السبب بوضوح بدل «تأكّد من الإنترنت»
+let blocked = false;
+document.addEventListener('securitypolicyviolation', e => { if (/media/.test(e.violatedDirective || e.effectiveDirective || '')) blocked = true; });
+const why = t => blocked ? t.preview_block : navigator.onLine === false ? t.offline : t.no_audio;
 const prefs = () => ({ rid: 7, after: 'stop', ...store.state.qset });
 function mark(n, patch) { store.set({ quran: { ...mine(), [n]: { ...mine()[n], ...patch } } }); }
 let autoplay = false; // انتقال تلقائي للسورة التالية عند «متابعة المصحف»
@@ -273,7 +277,7 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah) {
   audio.addEventListener('playing', () => busy(false));
   audio.addEventListener('error', () => {
     if (!playing || !audio.getAttribute('src')) return;
-    pause(); busy(false); msg.textContent = navigator.onLine === false ? t.offline : t.no_audio;
+    pause(); busy(false); setTimeout(() => { msg.textContent = why(t); });
   });
 
   function clearMarks() { root.querySelectorAll('.qr-w.is-now, .qr-ayah.is-now, .qr-ayah.is-whole').forEach(x => x.classList.remove('is-now', 'is-whole')); }
@@ -289,7 +293,7 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah) {
   }
   function load(url) {
     audio.src = url; busy(true);
-    return audio.play().catch(err => { if (err?.name === 'AbortError') return; pause(); busy(false); msg.textContent = t.no_audio; });
+    return audio.play().catch(err => { if (err?.name === 'AbortError') return; pause(); busy(false); setTimeout(() => { msg.textContent = why(t); }); });
   }
   function playAyah() {
     clearMarks(); lastWords = null;
