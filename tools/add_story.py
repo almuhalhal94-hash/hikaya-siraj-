@@ -43,3 +43,5 @@ g['who_is_witness'] = [{'witness': w['witness'], 'story': w['story'], 'answer': 
 g['fill_blank'] = [b for b in g['fill_blank'] if b['story'] != sid] + [{'story': sid, **b} for b in gm['fill_blank']]
 save('games', g)
 print('تمت إضافة', sid, '— جمل الكلمة الناقصة:', len(g['fill_blank']))
+import subprocess; subprocess.run([sys.executable, "tools/catalog_build.py"], check=True)  # الفهرس الخفيف للمكتبة
+subprocess.run(["node", "tools/thumbs_build.js", sid])  # غلاف الحكاية في المكتبة (يحتاج Playwright)

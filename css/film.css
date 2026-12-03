@@ -1111,3 +1111,7 @@ body.in-film .topbar, body.in-film #ground, body.in-film .moon { display: none; 
 [data-hira="on"] .ld-hira { opacity: 1; }
 [data-bigsun="rise"] .ld-bigsun { opacity: 1; transform: translate(640px, 330px); }
 [data-bigsun="set"] .ld-bigsun { opacity: 0; transform: translate(640px, 760px); }
+/* أغلفة المكتبة صور ثابتة (assets/thumbs)؛ وإن لم تُصوَّر بعد يُرسم المشهد ساكنًا */
+.stage--img { background: radial-gradient(circle at 50% 80%, #24406e, #0f1d3a); }
+.stage--img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.stage--thumb * { animation-play-state: paused !important; }

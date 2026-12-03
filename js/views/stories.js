@@ -13,13 +13,16 @@ const WORD_MS = 150;
 const STAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3l6.2 13.400 14.600 1.700-10.800 10 2.900 14.400L24 35.300 11.100 42.500 14 28.100 3.200 18.100l14.600-1.700z" fill="#ffd77a" stroke="#fff4cf" stroke-width="2" stroke-linejoin="round"/></svg>';
 
 export default async function stories(el, ctx) {
-  const [data, scenes, lib, voice] = await Promise.all([content('stories'), content('scenes'), content('library'), content('voice').catch(() => ({}))]);
+  // المكتبة تقرأ الفهرس الخفيف catalog.json، والحكاية نفسها فقط تحمّل النص والإخراج والصوت.
+  if (!ctx.args[0]) { const [cat, lib] = await Promise.all([content('catalog'), content('library')]); return list(el, ctx, cat.stories, lib); }
+  const [data, scenes, voice] = await Promise.all([content('stories'), content('scenes'), content('voice').catch(() => ({}))]);
   const story = data.stories.find(s => s.id === ctx.args[0]);
-  return story ? player(el, ctx, story, scenes[story.id] || {}, voice[story.id]) : list(el, ctx, data.stories, scenes, lib);
+  if (!story) { location.hash = '#/stories'; return; }
+  return player(el, ctx, story, scenes[story.id] || {}, voice[story.id]);
 }
 
 // ——— مكتبة الحكايات: رفوف، وفي كل رف دروس مرتّبة (content/library.json) ———
-function list(el, { ui, go }, all, scenes, lib) {
+function list(el, { ui, go }, all, lib) {
   const t = ui.stories, byId = Object.fromEntries(all.map(s => [s.id, s]));
   const shelves = lib.shelves.map(sh => ({ ...sh, ready: sh.items.filter(it => byId[it.story]) }));
   const page = html(`
@@ -38,6 +41,7 @@ function list(el, { ui, go }, all, scenes, lib) {
   $('.page__head p').textContent = t.sub;
   $('.backlink').addEventListener('click', () => sfx.tap());
   const nav = $('.lib__shelves'), path = $('.lib__path');
+  // الأغلفة صور ثابتة مصوَّرة من مشهد كل حكاية (tools/thumbs_build.js): رسم عشرات المشاهد الحية يُثقل الجوال.
   nav.setAttribute('aria-label', t.shelves_label);
 
   function show(id, quiet) {
@@ -53,10 +57,10 @@ function list(el, { ui, go }, all, scenes, lib) {
       const s = byId[it.story], li = html(`<li class="lib__step" style="--i:${Math.min(i, 8)}"><b class="lib__num"></b></li>`);
       li.querySelector('b').textContent = num(i + 1);
       if (s) {
-        const dir = scenes[s.id] || {}, spec = dir.scenes?.[dir.thumb || 0] || FALLBACK, done = store.state.completed.includes(s.id);
+        const spec = s.thumb || FALLBACK, done = store.state.completed.includes(s.id);
         const a = html(`
           <a class="card" href="#/stories/${encodeURIComponent(s.id)}">
-            ${thumbnail(spec)}
+            <div class="stage stage--thumb stage--img"><img alt="" loading="lazy" decoding="async" src="assets/thumbs/${encodeURIComponent(s.id)}.jpg"></div>
             <span class="card__tag"></span>
             <span class="card__body"><small></small><b></b></span>
           </a>`);
@@ -67,6 +71,7 @@ function list(el, { ui, go }, all, scenes, lib) {
         tag.classList.toggle('is-done', done);
         li.classList.toggle('is-done', done); li.classList.toggle('is-next', it === nextUp);
         a.addEventListener('click', e => { e.preventDefault(); sfx.door(); go(a.getAttribute('href'), a); });
+        a.querySelector('img').addEventListener('error', e => { e.target.parentElement.outerHTML = thumbnail(spec); }, { once: true }); // حكاية بلا غلاف مصوَّر بعد
         li.append(a);
       } else {
         const d = html('<div class="lib__soon"><span></span><small></small></div>');

@@ -4,19 +4,15 @@ import { signSvg } from './kids-art.js';
 import { initSky, initFx, setKidStars } from './sky.js';
 import { sfx, setSound } from './audio.js';
 import home from './views/home.js';
-import soon from './views/soon.js';
-import stories from './views/stories.js';
-import adhkar from './views/adhkar.js';
-import games from './views/games.js';
-import house from './views/house.js';
-import parents from './views/parents.js';
-import quran from './views/quran.js';
-import hadith from './views/hadith.js';
-import salati from './views/salati.js';
-import kidsView from './views/kids.js';
 
 // كل قسم يُسجَّل هنا عند بنائه؛ ما لم يُبنَ بعد يعرض صفحة «قريبًا».
-const routes = { '': home, stories, quran, hadith, salati, games, adhkar, house, parents, kids: kidsView };
+// كل قسم يُحمَّل عند فتحه فقط (الرئيسية جاهزة مسبقًا) فيفتح الموقع أسرع على الجوال.
+const lazy = f => () => import(f).then(m => m.default);
+const routes = {
+  '': async () => home, stories: lazy('./views/stories.js'), quran: lazy('./views/quran.js'), hadith: lazy('./views/hadith.js'),
+  salati: lazy('./views/salati.js'), games: lazy('./views/games.js'), adhkar: lazy('./views/adhkar.js'), house: lazy('./views/house.js'),
+  parents: lazy('./views/parents.js'), kids: lazy('./views/kids.js')
+};
 
 const view = document.getElementById('view');
 const veil = document.getElementById('veil');
@@ -41,10 +37,10 @@ function refreshSound() {
 
 async function render() {
   const [name, ...args] = location.hash.replace(/^#\/?/, '').split('/');
-  const mount = routes[name] || home;
+  const load = (routes[name] || routes[''])(); // يبدأ التحميل مع حركة الخروج
   document.body.dataset.route = routes[name] ? name || 'home' : 'home';
   view.classList.add('is-leaving');
-  await wait(reducedMotion() ? 0 : 200);
+  const [mount] = await Promise.all([load, wait(reducedMotion() ? 0 : 140)]);
   if (cleanup) cleanup();
   view.textContent = '';
   window.scrollTo(0, 0);
@@ -63,12 +59,12 @@ async function go(hash, origin) {
   veil.style.setProperty('--x', `${b.left + b.width / 2}px`);
   veil.style.setProperty('--y', `${b.top + b.height / 2}px`);
   veil.className = 'is-on';
-  await wait(520);
+  await wait(360);
   location.hash = hash;
   await wait(60);
   await rendering;
   veil.className = 'is-on is-off';
-  await wait(450);
+  await wait(320);
   veil.className = '';
 }
 
@@ -95,6 +91,9 @@ async function start() {
   window.addEventListener('hashchange', queueRender);
   await queueRender();
   document.body.classList.add('is-ready');
+  // بعد ظهور الصفحة: تجهيز بقية الأقسام في الخلفية فيكون فتحها فوريًّا
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
+  idle(() => Object.values(routes).forEach(r => r().catch(() => {})));
 }
 
 start().catch(err => {

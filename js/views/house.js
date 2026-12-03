@@ -1,7 +1,7 @@
 // القسم 5: بيت سِراج — يلمسه الطفل فيتوهج ويتكلم، يسأله ماذا يفعل اليوم، يتذكر آخر حكاية، ويتغيّر مع الصباح والمساء.
 // «خزانة الشهود»: كل حكاية يقرؤها الطفل يسكن شاهدها رفوف البيت، فيلمسه فيزوره ويذكّره بدرسه.
 // والتزيين في ثلاث مساحات (الغرفة، الحديقة، السطح) عبر استوديو بالعرض في house-decor.js، ومزاح سِراج: دغدغة ودوخة، ألغاز، غميضة، وأصدقاء البيت.
-// كل الردود من content/siraj.json (ومنها house) ونصوص الخزانة والزينة من ui.house؛ الشهود من scenes.json ورسومهم من witness-art.js.
+// كل الردود من content/siraj.json (ومنها house) ونصوص الخزانة والزينة من ui.house؛ الشهود من catalog.json (يولّده tools/catalog_build.py) ورسومهم من witness-art.js.
 import { store, pick, fill, html, num, dayPart, content } from '../core.js';
 import { decorState, paintSpace, openStudio, petLine } from './house-decor.js';
 import { createWitness } from '../film/witness.js';
@@ -161,10 +161,10 @@ export default async function house(el, { ui, lines, go }) {
   });
 
   // ——— خزانة الشهود ———
-  const [scenes, lib, data] = await Promise.all([content('scenes'), content('library'), content('stories')]);
+  const [lib, data] = await Promise.all([content('library'), content('catalog')]);
   const byId = Object.fromEntries(data.stories.map(x => [x.id, x]));
   const read = new Set(store.state.completed);
-  const shelves = lib.shelves.map(sh => ({ ...sh, items: sh.items.map((it, k) => ({ ...it, n: k + 1 })).filter(it => byId[it.story] && scenes[it.story]?.witness) })).filter(sh => sh.items.length);
+  const shelves = lib.shelves.map(sh => ({ ...sh, items: sh.items.map((it, k) => ({ ...it, n: k + 1 })).filter(it => byId[it.story]?.art) })).filter(sh => sh.items.length);
   const all = shelves.flatMap(sh => sh.items), got = all.filter(it => read.has(it.story)).length;
   $('.hs-cab__count').textContent = fill(t.cab_count, { i: num(got), n: num(all.length) });
   let live = [], visitor = null;
@@ -173,7 +173,7 @@ export default async function house(el, { ui, lines, go }) {
     const st = byId[it.story];
     stopHide(); if (space !== 'room') { space = 'room'; paintRoom(); paintSpaces(); }
     visitor?.destroy();
-    visitor = createWitness(scenes[it.story].witness);
+    visitor = createWitness(byId[it.story].art);
     guest.append(visitor.el); visitor.setMood('happy');
     requestAnimationFrame(() => visitor?.show(true));
     room.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -195,7 +195,7 @@ export default async function house(el, { ui, lines, go }) {
       const cell = html(`<button class="hs-cab__cell${has ? '' : ' is-locked'}" type="button" style="--i:${k}"><span class="hs-cab__pic"></span><b></b></button>`);
       cell.querySelector('b').textContent = has ? byId[it.story].witness : num(it.n);
       if (has) {
-        const w = createWitness(scenes[it.story].witness);
+        const w = createWitness(byId[it.story].art);
         cell.querySelector('.hs-cab__pic').append(w.el); w.show(true); live.push(w);
         cell.setAttribute('aria-label', byId[it.story].witness);
         cell.addEventListener('click', () => visit(it, cell));
