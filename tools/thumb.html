@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="../css/main.css"><link rel="stylesheet" href="../css/film.css">
+<style>html,body{margin:0;background:#0b1631}#box{width:640px;height:340px}#box .stage{width:100%;height:100%;aspect-ratio:auto}</style>
+<div id="box"></div>
+<script type="module">
+// صفحة أداة لتصوير الأغلفة (tools/thumbs_build.js)؛ الحركة تُوقف عند لحظة ثابتة
+import { thumbnail } from '../js/film/engine.js';
+window.paint = spec => { const box = document.getElementById('box'); box.innerHTML = thumbnail(spec);
+  box.querySelectorAll('*').forEach(n => n.getAnimations?.().forEach(a => { a.pause(); a.currentTime = 1200; })); };
+</script>

@@ -119,7 +119,7 @@ export default async function parents(el, { ui, go }) {
   $('.pa__src h2').textContent = src.title;
   $('.pa__src-intro').textContent = src.intro;
   src.base.forEach(b => { const li = document.createElement('li'); li.textContent = b; $('.pa__src-base').append(li); });
-  const [lib, { stories }] = await Promise.all([content('library'), content('stories')]);
+  const [lib, { stories }] = await Promise.all([content('library'), content('catalog')]);
   const byId = new Map(stories.map(s => [s.id, s]));
   lib.shelves.forEach(sh => {
     const items = sh.items.filter(i => byId.has(i.story));

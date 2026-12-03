@@ -8,7 +8,7 @@ const keyAt = off => { const n = new Date(); return dayKey(new Date(n.getFullYea
 
 export default async function dashboard(ui) {
   const t = ui.dash;
-  const [lib, learn, quran, { stories }] = await Promise.all([content('library'), content('learn'), content('quran'), content('stories')]);
+  const [lib, learn, quran, { stories }] = await Promise.all([content('library'), content('learn'), content('quran'), content('catalog')]);
   const titles = new Map(stories.map(s => [s.id, s.title]));
   const box = html(`<section class="db"><h2></h2><p class="db__intro"></p><div class="db__tabs" role="tablist"></div><div class="db__body"></div>
     <section class="db-films"><h3></h3><p></p><div class="db-films__row"></div></section></section>`);
