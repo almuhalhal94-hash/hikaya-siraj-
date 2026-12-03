@@ -10,6 +10,8 @@ import maze from '../games/maze.js';
 import blank from '../games/blank.js';
 import catchStars from '../games/catch.js';
 import map from '../games/map.js';
+import pairs from '../games/pairs.js';
+import ayah from '../games/ayah.js';
 
 const GAMES = {
   order: { mount: order, levels: d => d.order_levels },
@@ -17,7 +19,9 @@ const GAMES = {
   maze: { mount: maze, levels: d => d.hijra_maze.levels },
   blank: { mount: blank, levels: d => d.blank_levels },
   catch: { mount: catchStars, levels: d => d.catch_levels },
-  map: { mount: map, levels: d => d.map_levels }
+  map: { mount: map, levels: d => d.map_levels },
+  pairs: { mount: pairs, levels: d => d.pairs_levels },
+  ayah: { mount: ayah, levels: d => d.ayah_levels }
 };
 const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.500" width="14" height="10" rx="3" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg>';
@@ -26,6 +30,22 @@ const STAR = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="${STAR_D}" fi
 
 // رسوم بطاقات الألعاب (زخرفة لا محتوى)
 const ART = {
+  pairs: `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="320" height="200" fill="#2b1f5c"/><circle cx="160" cy="100" r="120" fill="#ff9ec4" opacity=".1"/>
+    <g class="gm-art__float"><rect x="40" y="38" width="72" height="96" rx="14" fill="#3d2f7a" stroke="#ffd77a" stroke-width="3"/><g fill="none" stroke="#ffd77a" stroke-width="3"><rect x="61" y="71" width="30" height="30" rx="3"/><rect x="61" y="71" width="30" height="30" rx="3" transform="rotate(45 76 86)"/></g></g>
+    <g class="gm-art__float gm-art__float--b" transform="rotate(-6 160 100)"><rect x="124" y="50" width="72" height="96" rx="14" fill="#fff4cf" stroke="#ffd77a" stroke-width="3"/><path d="M138 128q0-38 22-38t22 38z" fill="#7a5a3a"/><circle cx="152" cy="110" r="5" fill="#2b1f5c"/><circle cx="168" cy="110" r="5" fill="#2b1f5c"/><path d="M154 120q6 5 12 0" fill="none" stroke="#2b1f5c" stroke-width="2.500" stroke-linecap="round"/></g>
+    <g class="gm-art__float gm-art__float--c" transform="rotate(7 244 100)"><rect x="208" y="40" width="72" height="96" rx="14" fill="#fff4cf" stroke="#5fd6c8" stroke-width="3"/><path d="M222 118q0-38 22-38t22 38z" fill="#7a5a3a"/><circle cx="236" cy="100" r="5" fill="#2b1f5c"/><circle cx="252" cy="100" r="5" fill="#2b1f5c"/><path d="M238 110q6 5 12 0" fill="none" stroke="#2b1f5c" stroke-width="2.500" stroke-linecap="round"/></g>
+    <path d="M150 170l4 8 9 1.200-6.600 6 1.700 8.800-8.100-4.400-8.100 4.400 1.700-8.800-6.600-6 9-1.200z" fill="#ffd77a"/>
+  </svg>`,
+  ayah: `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="320" height="200" fill="#123a3a"/><circle cx="160" cy="70" r="110" fill="#ffd77a" opacity=".1"/>
+    <rect x="34" y="26" width="252" height="74" rx="18" fill="#fbf3df" stroke="#c9a24a" stroke-width="4"/>
+    <g fill="#c9a24a" opacity=".55"><rect x="200" y="52" width="66" height="22" rx="8"/><rect x="124" y="52" width="66" height="22" rx="8"/></g>
+    <rect class="pulse" x="52" y="52" width="62" height="22" rx="8" fill="none" stroke="#1d8f83" stroke-width="3" stroke-dasharray="6 5" style="transform-box:fill-box;transform-origin:center"/>
+    <g class="gm-art__float"><rect x="46" y="124" width="70" height="34" rx="12" fill="#1e5a57" stroke="#8fe0d6" stroke-width="2.500"/><path d="M64 141h34" stroke="#fff4cf" stroke-width="6" stroke-linecap="round"/></g>
+    <g class="gm-art__float gm-art__float--b"><rect x="128" y="136" width="70" height="34" rx="12" fill="#ffd77a" stroke="#fff4cf" stroke-width="2.500"/><path d="M146 153h34" stroke="#3a2a05" stroke-width="6" stroke-linecap="round"/></g>
+    <g class="gm-art__float gm-art__float--c"><rect x="210" y="122" width="70" height="34" rx="12" fill="#1e5a57" stroke="#8fe0d6" stroke-width="2.500"/><path d="M228 139h34" stroke="#fff4cf" stroke-width="6" stroke-linecap="round"/></g>
+  </svg>`,
   map: `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <rect width="320" height="200" fill="#d9b77a"/>
     <path d="M90 0l30 60 50 70 40 70h-40l-40-66-50-74L60 0z" fill="#2a6ab0"/><path d="M0 0h110l-20 30L0 26z" fill="#2a6ab0"/>

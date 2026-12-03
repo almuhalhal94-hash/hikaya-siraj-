@@ -11898,5 +11898,114 @@
       "places": "all",
       "random": 10
     }
+  ],
+  "pairs_levels": [
+    {
+      "pairs": 3
+    },
+    {
+      "pairs": 4
+    },
+    {
+      "pairs": 6
+    },
+    {
+      "pairs": 6
+    },
+    {
+      "pairs": 8
+    },
+    {
+      "pairs": 8
+    },
+    {
+      "pairs": 10,
+      "cols": 4
+    }
+  ],
+  "ayah_levels": [
+    {
+      "surahs": [
+        112,
+        108,
+        103
+      ],
+      "count": 3,
+      "min": 3,
+      "max": 5
+    },
+    {
+      "surahs": [
+        1
+      ],
+      "count": 3,
+      "min": 3,
+      "max": 6
+    },
+    {
+      "surahs": [
+        113,
+        114
+      ],
+      "count": 3,
+      "min": 3,
+      "max": 6
+    },
+    {
+      "surahs": [
+        110,
+        111,
+        106
+      ],
+      "count": 3,
+      "min": 3,
+      "max": 7
+    },
+    {
+      "surahs": [
+        105,
+        107,
+        109
+      ],
+      "count": 4,
+      "min": 3,
+      "max": 7
+    },
+    {
+      "surahs": [
+        97,
+        99,
+        100,
+        101,
+        102
+      ],
+      "count": 4,
+      "min": 3,
+      "max": 7
+    },
+    {
+      "surahs": [
+        93,
+        94,
+        95,
+        96
+      ],
+      "count": 4,
+      "min": 3,
+      "max": 8
+    },
+    {
+      "surahs": [
+        87,
+        88,
+        89,
+        90,
+        91,
+        92
+      ],
+      "count": 5,
+      "min": 4,
+      "max": 9
+    }
   ]
 }
