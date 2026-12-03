@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
-from quran_build import words, BISM  # التقسيم نفسه للكلمات وعلامات الوقف
+from quran_build import words, BISM, strip_bism  # التقسيم نفسه للكلمات وعلامات الوقف
 
 CACHE = Path('/tmp/mushaf-cache'); OUT = Path('content/mushaf')
 ctx = ssl.create_default_context(cafile='/root/.ccr/ca-bundle.crt') if os.path.exists('/root/.ccr/ca-bundle.crt') else ssl.create_default_context()
@@ -63,7 +63,7 @@ def main():
         n, rows = s['number'], []
         for a in s['ayahs']:
             t = nfc(a['text']); b = nfc(BISM)
-            if n not in (1, 9) and a['numberInSurah'] == 1 and t.startswith(b): t = t[len(b):].strip()
+            if n not in (1, 9) and a['numberInSurah'] == 1: t = strip_bism(t)
             rows.append(words(t.lstrip('\ufeff')))
         text.append({'w': rows, 'p': [a['page'] for a in s['ayahs']]})
     # حزم متتالية بحجم متقارب

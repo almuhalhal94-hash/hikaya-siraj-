@@ -28,6 +28,12 @@ def words(t):
         elif w: out.append(w)
     return out
 
+def strip_bism(t):
+    """تُحذف البسملة من أول الآية الأولى (تُعرض قبل السورة)، وفي المصدر صيغة بشدّة على الباء أيضًا (التين، القدر)."""
+    ws = t.split(' ')
+    if len(ws) > 4 and ' '.join(ws[:4]).replace('\u0651', '') == nfc(BISM).replace('\u0651', ''): return ' '.join(ws[4:]).strip()
+    return t
+
 def mp3(key):
     s, a = key.split(':'); name = f'{int(s):03d}{int(a):03d}.mp3'; dst = OUT / name
     if not dst.exists():
@@ -41,7 +47,7 @@ def build(n):
     ayahs, bad = [], 0
     for a in s['ayahs']:
         t = nfc(a['text']); b = nfc(BISM)
-        if n not in (1, 9) and a['numberInSurah'] == 1 and t.startswith(b): t = t[len(b):].strip()
+        if n not in (1, 9) and a['numberInSurah'] == 1: t = strip_bism(t)
         w, key = words(t), f'{n}:{a["numberInSurah"]}'
         g = sorted([x for x in seg[key]['segments'] if len(x) >= 4], key=lambda x: x[0])
         times = [[x[2], x[3]] for x in g] if len(g) == len(w) else None

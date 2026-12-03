@@ -1,0 +1,3 @@
+onnxruntime-web 1.21.0 (npm)، رخصة MIT، © Microsoft Corporation.
+https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+يُستعمل لتشغيل نموذج التسميع داخل الجهاز (js/asr/worker.js).

@@ -5,6 +5,7 @@
 import { store, content, fill, html, num, wait } from '../core.js';
 import { sparkle } from '../sky.js';
 import { sfx } from '../audio.js';
+import { tasmee } from './tasmee-ui.js';
 
 const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
@@ -177,7 +178,7 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah) {
         <a class="backlink" href="#/quran">${CHEVRON}<span></span></a>
         <h1></h1>
         <p class="qr__meta"></p>
-        <button class="qr__reciter" type="button"><span class="qr__reciter-dot"></span><span class="qr__reciter-name"></span></button>
+        <div class="qr__tools"><button class="qr__reciter" type="button"><span class="qr__reciter-dot"></span><span class="qr__reciter-name"></span></button><button class="qr__tasmee" type="button">${MIC}<span></span></button></div>
       </header>
       <article class="qr__mushaf" dir="rtl"><p class="qr__bism" hidden></p><div class="qr__text"></div></article>
       <nav class="qr__nav"></nav>
@@ -437,6 +438,13 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah) {
   }
   $('.qr__tafsir').addEventListener('click', () => { sfx.tap(); openTafsir(1); });
 
+  // سمّعني: يبدأ من الآية المختارة أو من أول السورة
+  const rec = tasmee({ root, t, n, meta, text, ayahEl, mark, mine, plainName: plain(meta.name),
+    sheet: (body, onClose) => sheet(root, body, t.close, onClose), start: (kk, only) => start(kk, only), stopAudio: stop,
+    flash: s => { msg.textContent = s; } });
+  $('.qr__tasmee span').textContent = t.rec_btn;
+  $('.qr__tasmee').addEventListener('click', () => { sfx.tap(); const from = sel ?? 0; hidePop(); msg.textContent = ''; rec.open(from); });
+
   // الحفظ (نجمة أول مرة)
   const done = $('.qr__done');
   const paintDone = () => { const h = mine()[n]?.hifz; done.textContent = h ? t.hifz_yes : t.hifz_btn; done.classList.toggle('is-done', !!h); };
@@ -454,17 +462,17 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah) {
   el.append(root);
   if (startAyah > 1) requestAnimationFrame(() => { const x = ayahEl(Math.min(startAyah, text.length) - 1); x.scrollIntoView({ block: 'center' }); x.classList.add('is-here'); setTimeout(() => x.classList.remove('is-here'), 2400); });
   if (autoplay) { autoplay = false; setTimeout(() => alive && start(0), 500); }
-  return () => { alive = false; stop(); sheets.forEach(c => c()); };
+  return () => { alive = false; stop(); rec.close(); sheets.forEach(c => c()); };
 }
 
 // نافذة سفلية عامة (للقرّاء والتفسير). ترجع دالة الإغلاق.
 const sheets = new Set();
-function sheet(root, body, closeLabel) {
+function sheet(root, body, closeLabel, onClose) {
   const wrap = html(`<div class="qr-sheet" role="dialog" aria-modal="true"><div class="qr-sheet__back"></div><div class="qr-sheet__card"><button type="button" class="qr-sheet__x">${CLOSE}</button></div></div>`);
   const card = wrap.querySelector('.qr-sheet__card');
   card.append(body);
   wrap.querySelector('.qr-sheet__x').setAttribute('aria-label', closeLabel);
-  const close = () => { sheets.delete(close); if (!wrap.isConnected) return; wrap.classList.add('is-out'); document.removeEventListener('keydown', esc); setTimeout(() => wrap.remove(), 220); };
+  const close = () => { sheets.delete(close); if (!wrap.isConnected) return; onClose?.(); wrap.classList.add('is-out'); document.removeEventListener('keydown', esc); setTimeout(() => wrap.remove(), 220); };
   const esc = e => { if (e.key === 'Escape') close(); };
   wrap.querySelector('.qr-sheet__back').addEventListener('click', close);
   wrap.querySelector('.qr-sheet__x').addEventListener('click', close);
