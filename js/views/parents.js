@@ -40,6 +40,7 @@ export default async function parents(el, { ui, go }) {
         <a class="backlink" href="#/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></a>
         <h1></h1><p></p>
       </header>
+      <p class="pa__trust"></p>
       <div class="pa__dash"></div>
       <div class="promo" role="img">
         <i class="promo__bar promo__bar--t"></i><i class="promo__bar promo__bar--b"></i>
@@ -60,6 +61,7 @@ export default async function parents(el, { ui, go }) {
   $('.backlink span').textContent = ui.common.back;
   $('.page__head h1').textContent = t.title;
   $('.page__head p').textContent = t.sub;
+  $('.pa__trust').textContent = t.trust;
   $('.promo').setAttribute('aria-label', t.promo_label);
   $('.promo__line b').textContent = ui.brand.name + '…';
   $('.promo__line span').textContent = ui.brand.tagline;

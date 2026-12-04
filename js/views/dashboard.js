@@ -49,6 +49,17 @@ export default async function dashboard(ui) {
     const gameStars = Object.values(s.games || {}).flat().reduce((a, v) => a + (v || 0), 0);
     const ad = s.adhkarTotal || {};
 
+    // أسبوعه في رسم واحد: صلوات كل يوم (من السبت)، والنقطة تعني أنه زار سراج يومها
+    const wk = html('<div class="db-week"><header><h3></h3><small></small></header><div class="db-week__bars"></div></div>');
+    wk.querySelector('h3').textContent = t.week; wk.querySelector('small').textContent = t.week_sub;
+    Array.from({ length: 7 }, (_, i) => keyAt(i - back)).forEach((d, i) => {
+      const n = (pr[d] || []).length, b = html(`<div class="db-week__day${i === back ? ' is-today' : ''}${i > back ? ' is-later' : ''}"><i style="--h:${(n / 5) * 100}%;--d:${i * 70}ms"></i><b></b><small></small></div>`);
+      b.querySelector('b').textContent = n ? num(n) : '';
+      b.querySelector('small').textContent = t.week_days[i];
+      if ((s.days || []).includes(d)) b.classList.add('is-seen');
+      wk.querySelector('.db-week__bars').append(b);
+    });
+    B.append(wk);
     const grid = html('<div class="db-grid"></div>');
     grid.append(
       tile(t.stars, `★ ${num(s.stars || 0)}`, fill(t.badges, { n: num((s.badges || []).length) })),

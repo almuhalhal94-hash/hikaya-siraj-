@@ -1,7 +1,7 @@
 // «سِراج»: فانوس حيّ بلا وجه. يعبّر بتوهجه ولونه وحركته، ويتكلم في فقاعة.
 import { html } from './core.js';
 
-const SVG = `
+export const SIRAJ_SVG = `
 <svg class="siraj__svg" viewBox="0 0 120 184" aria-hidden="true">
   <defs>
     <linearGradient id="sj-gold" x1="0" x2="1"><stop offset="0" stop-color="#8f6b22"/><stop offset=".45" stop-color="#f3d58a"/><stop offset="1" stop-color="#a47b2a"/></linearGradient>
@@ -38,7 +38,7 @@ export function createSiraj({ label = '' } = {}) {
     <div class="siraj-wrap">
       <button class="siraj" type="button">
         <span class="siraj__halo"></span>
-        <span class="siraj__body">${SVG}</span>
+        <span class="siraj__body">${SIRAJ_SVG}</span>
         <i class="siraj__spark"></i><i class="siraj__spark"></i><i class="siraj__spark"></i>
       </button>
       <p class="bubble" aria-live="polite" hidden></p>

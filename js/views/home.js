@@ -1,5 +1,5 @@
-// القسم 1: الصفحة الرئيسية — سِراج يرحّب بالطفل باسمه، وأربعة أبواب متحركة.
-import { dayKey, dayPart, fill, html, num, pick, store, wait } from '../core.js';
+// القسم 1: الصفحة الرئيسية — سِراج يرحّب بالطفل باسمه، و«أكمل رحلتك» (الحكاية التالية)، ومهمّات اليوم، وعالم سراج.
+import { content, dayKey, dayPart, fill, html, num, pick, store, wait } from '../core.js';
 import { createSiraj } from '../siraj.js';
 import { sparkle, setKidStars } from '../sky.js';
 import { sfx } from '../audio.js';
@@ -84,6 +84,22 @@ SCENES.salati = `
       <circle cx="60" cy="110" r="2.4" fill="#ffd77a"/>
     </svg>`;
 
+// أيقونات الرئيسية (بلا أي شكل متقاطع)
+const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="5" fill="currentColor"/><path d="M5.5 6.5l1.6 1.6M18.5 6.5l-1.6 1.6M3 20h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5 7.5 7.5 0 1 0 19 14.5z" fill="currentColor"/></svg>';
+const BOOK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6c3-1.2 6-1 9 1 3-2 6-2.2 9-1v13c-3-1.2-6-1-9 1-3-2-6-2.2-9-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 7v13" stroke="currentColor" stroke-width="2"/></svg>';
+const MIHRAB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V11a7 7 0 0 1 14 0v10z" fill="currentColor"/><path d="M9.5 21v-6a2.5 2.5 0 0 1 5 0v6" fill="#0a1630"/></svg>';
+const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.8 3.6 5 5.6 5 10.7a5 5 0 0 1-10 0c0-2 .9-3.4 2-4.5.1 1.9 1 2.9 2 2.9 0-3-1.2-6 1-9.1z" fill="currentColor"/><path d="M12 13c.4 1.4 2 2.2 2 4a2 2 0 0 1-4 0c0-1 .6-1.6 1.2-2 .1.8.4 1.1.8 1.1 0-1.1-.4-2 0-3.1z" fill="#fff4cf"/></svg>';
+const STAR_S = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.8 6.3.7-4.7 4.3 1.3 6.3L12 16.7l-5.6 3.2 1.3-6.3L3 9.3l6.3-.7z" fill="currentColor"/></svg>';
+const DOCK = {
+  home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z" fill="currentColor"/></svg>',
+  stories: BOOK, play: PLAY,
+  games: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.8 6.3.7-4.7 4.3 1.3 6.3L12 16.7l-5.6 3.2 1.3-6.3L3 9.3l6.3-.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  parents: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
+};
+
 const MEDAL = '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M14 2h8l4 14h-8zM34 2h-8l-4 14h8z" fill="#5fd6c8"/><circle cx="24" cy="34" r="19" fill="#ffd77a" stroke="#c9a24a" stroke-width="3"/><path d="M24 21l3.800 8 8.800 1-6.500 6 1.800 8.700L24 40.300l-7.900 4.400 1.800-8.700-6.500-6 8.800-1z" fill="#fff4cf"/></svg>';
 const GIFT = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="20" width="34" height="23" rx="4" fill="#5fd6c8"/><rect x="4" y="13" width="40" height="10" rx="4" fill="#8fe0d6"/><path d="M21 13h6v30h-6z" fill="#ffd77a"/><path d="M24 13q-12-12-15-4t15 4q12-12 15-4t-15 4z" fill="none" stroke="#ffd77a" stroke-width="3.500" stroke-linejoin="round"/></svg>';
 
@@ -99,34 +115,113 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
   const hero = page.firstElementChild;
   hero.append(siraj.el);
 
-  const doors = html(`<nav class="doors"></nav>`);
-  doors.setAttribute('aria-label', t.doors_label);
+  const V = t.v2;
+  const doors = html(`<div class="hm">
+      <div class="hm__stats"></div>
+      <a class="hm-next" href="#/stories"><span class="hm-next__art"></span><span class="hm-next__play" aria-hidden="true">${PLAY}</span>
+        <span class="hm-next__body"><small></small><b></b><span class="hm-next__row"><i></i><i></i></span><span class="hm-bar"><i></i></span></span></a>
+      <section class="hm-quests"><header class="hm-head"><h2></h2><small></small></header><div class="hm-quests__list"></div></section>
+      <section class="hm-world"><header class="hm-head"><h2></h2></header><nav class="hm-tiles"></nav></section>
+    </div>`);
+  doors.querySelector('.hm-tiles').setAttribute('aria-label', t.doors_label);
+  const enter = (a, hash, opts) => a.addEventListener('click', e => { e.preventDefault(); sfx.door(); go(hash, a, opts); });
   t.doors.forEach((d, i) => {
-    const a = html(`
-      <a class="door door--${d.id}" href="#/${d.id}" style="--i:${i}">
-        <span class="door__arch">
-          <span class="door__scene">${SCENES[d.id] || ''}</span>
-          <span class="door__leaf door__leaf--l"></span>
-          <span class="door__leaf door__leaf--r"></span>
-          <span class="door__shine"></span>
-        </span>
-        <span class="door__plaque"><b></b><small></small></span>
-      </a>`);
+    const a = html(`<a class="hm-tile hm-tile--${d.id}" href="#/${d.id}" style="--i:${i}"><span class="hm-tile__art">${SCENES[d.id] || ''}</span><span class="hm-tile__txt"><b></b><small></small></span></a>`);
     a.querySelector('b').textContent = d.title;
     a.querySelector('small').textContent = d.sub;
-    a.addEventListener('click', e => {
-      e.preventDefault();
-      sfx.door();
-      a.classList.add('is-entering');
-      go(`#/${d.id}`, a.querySelector('.door__arch'));
-    });
-    doors.append(a);
+    enter(a, `#/${d.id}`);
+    doors.querySelector('.hm-tiles').append(a);
   });
+
+  // ——— «أكمل رحلتك»: الحكاية التالية في الرف الذي يمشي فيه الطفل ———
+  const nextCard = doors.querySelector('.hm-next');
+  let nextHash = '#/stories', nextStory = null;
+  Promise.all([content('catalog'), content('library')]).then(([cat, lib]) => {
+    const has = new Set(cat.stories.map(x => x.id)), byId = Object.fromEntries(cat.stories.map(x => [x.id, x]));
+    const done = id => store.state.completed.includes(id);
+    const shelves = lib.shelves.map(sh => ({ ...sh, ready: sh.items.filter(it => has.has(it.story)) })).filter(sh => sh.ready.length);
+    const start = Math.max(0, shelves.findIndex(sh => sh.id === store.state.shelf));
+    let sh = null, it = null;
+    for (let k = 0; k < shelves.length && !it; k++) { sh = shelves[(start + k) % shelves.length]; it = sh.ready.find(x => !done(x.story)); }
+    if (!it) { sh = shelves[start]; it = sh.ready[0]; }
+    nextStory = byId[it.story]; nextHash = `#/stories/${encodeURIComponent(it.story)}`;
+    const read = sh.ready.filter(x => done(x.story)).length;
+    nextCard.href = nextHash;
+    nextCard.querySelector('.hm-next__art').innerHTML = `<img alt="" decoding="async" src="assets/thumbs/${encodeURIComponent(it.story)}.jpg">`;
+    nextCard.querySelector('small').textContent = fill(V.continue, { shelf: sh.title });
+    nextCard.querySelector('b').textContent = nextStory.title;
+    const [l1, l2] = nextCard.querySelectorAll('.hm-next__row i');
+    l1.textContent = fill(V.lesson, { i: num(sh.items.indexOf(it) + 1), who: it.name });
+    l2.textContent = fill(V.read, { r: num(read), n: num(sh.ready.length) });
+    nextCard.querySelector('.hm-bar i').style.width = `${Math.max(4, (read / sh.ready.length) * 100)}%`;
+    nextCard.classList.add('is-ready');
+    paintQuests();
+  }).catch(() => {});
+  const openNext = el => { sfx.door(); go(nextHash, el, nextStory ? { img: `assets/thumbs/${encodeURIComponent(nextStory.id)}.jpg`, story: true } : {}); };
+  nextCard.addEventListener('click', e => { e.preventDefault(); openNext(nextCard.querySelector('.hm-next__art')); });
+
+  // ——— مهمّات اليوم الثلاث ونجمتها، وشعلة الأيام ———
+  const kind = dayPart() === 'morning' ? 'morning' : 'evening';
+  function quests() {
+    const s = store.state, today = dayKey(), a = s.adhkar && s.adhkar.day === today ? s.adhkar : {};
+    const prayed = (s.salati?.days?.[today] || []).length;
+    return [
+      { id: 'adhkar', hash: `#/adhkar/${kind}`, c: '#ffb35c', ic: kind === 'morning' ? SUN : MOON, title: V[`q_${kind}`], sub: V.q_adhkar_sub, done: !!(a[kind]?.done || a[`${kind}_full`]?.done) },
+      { id: 'story', hash: nextHash, c: '#5fd6c8', ic: BOOK, title: V.q_story, sub: nextStory ? nextStory.title : '', done: s.storyDay === today, story: true },
+      { id: 'salati', hash: '#/salati', c: '#b9a3ff', ic: MIHRAB, title: V.q_salati, sub: fill(V.q_salati_sub, { i: num(prayed) }), done: prayed >= 5, n: prayed }
+    ];
+  }
+  function paintQuests() {
+    const q = quests(), got = q.filter(x => x.done).length;
+    const box = doors.querySelector('.hm-quests');
+    box.querySelector('h2').textContent = V.quests;
+    box.querySelector('small').textContent = got === 3 ? V.quests_done : fill(V.quests_sub, { i: num(got) });
+    const list = box.querySelector('.hm-quests__list'); list.textContent = '';
+    q.forEach((x, i) => {
+      const a = html(`<a class="hm-quest${x.done ? ' is-done' : ''}" href="${x.hash}" style="--c:${x.c};--i:${i}"><span class="hm-quest__ic">${x.ic}</span><span class="hm-quest__txt"><b></b><small></small></span><span class="hm-quest__check">${x.done ? CHECK : x.n ? `<em>${num(x.n)}/${num(5)}</em>` : ''}</span></a>`);
+      a.querySelector('b').textContent = x.title; a.querySelector('small').textContent = x.done ? V.done : x.sub;
+      a.addEventListener('click', e => { e.preventDefault(); if (x.story) return openNext(a); sfx.door(); go(x.hash, a); });
+      list.append(a);
+    });
+    if (got === 3 && store.state.questDay !== dayKey()) {
+      store.set({ questDay: dayKey(), stars: store.state.stars + 1 });
+      setKidStars(store.state.stars); paintStats(); paintMine();
+      setTimeout(() => { sfx.success(); siraj.react('joy'); siraj.say(fill(V.quests_star, vars())); sparkle(box, { count: 30, power: 6 }); }, 900);
+    }
+  }
+  function streak() {
+    const set = new Set(store.state.days); let n = 0; const d = new Date();
+    if (!set.has(dayKey(d))) d.setDate(d.getDate() - 1);
+    while (set.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  function paintStats() {
+    const n = streak(), st = doors.querySelector('.hm__stats');
+    st.innerHTML = `<span class="hm-chip hm-chip--fire" title="">${FLAME}<b></b></span><span class="hm-chip hm-chip--star">${STAR_S}<b></b></span>`;
+    const [f, s2] = st.querySelectorAll('.hm-chip');
+    f.querySelector('b').textContent = fill(V.streak, { n: num(n) }); f.title = V.streak_label; f.setAttribute('aria-label', `${V.streak_label}: ${num(n)}`);
+    s2.querySelector('b').textContent = num(store.state.stars);
+  }
+  doors.querySelector('.hm-world h2').textContent = V.world;
+
+  // الشريط السفلي: الرئيسية، الحكايات، زر ذهبي «أكمل الحكاية»، الألعاب، الأهل
+  const dock = html(`<nav class="dock"></nav>`);
+  dock.setAttribute('aria-label', V.dock_label);
+  V.dock.forEach(d => {
+    const b = html(`<a class="dock__btn${d.id === 'play' ? ' dock__btn--big' : ''}${d.id === '' ? ' is-on' : ''}" href="#/${d.id}"><span>${DOCK[d.id || 'home']}</span><small></small></a>`);
+    b.querySelector('small').textContent = d.title;
+    if (d.id === 'play') { b.setAttribute('aria-label', d.title); b.addEventListener('click', e => { e.preventDefault(); openNext(b.querySelector('span')); }); }
+    else if (d.id) enter(b, `#/${d.id}`);
+    else b.addEventListener('click', e => { e.preventDefault(); sfx.tap(); scrollTo({ top: 0, behavior: 'smooth' }); });
+    dock.append(b);
+  });
+
   const mine = html(`<section class="mine"><span class="chip mine__stars"></span><h2></h2><div class="mine__badges"></div><p class="mine__hint" aria-live="polite"></p></section>`);
   const pl = html(`<a class="parents-link" href="#/parents"></a>`);
   pl.textContent = t.parents_link;
   pl.addEventListener('click', e => { e.preventDefault(); sfx.tap(); go('#/parents'); });
-  page.append(doors, mine, pl);
+  page.append(doors, mine, pl, dock);
+  page.classList.add('home--v2');
   el.append(page);
 
   // ——— القسم 6: نجومي، أوسمتي، وهدية اليوم ———
@@ -181,7 +276,7 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
     });
     hero.append(g);
   }
-  paintMine();
+  paintMine(); paintStats(); paintQuests();
 
   const vars = () => ({ name: store.state.name });
 
@@ -189,7 +284,6 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
     page.classList.remove('is-asking');
     await wait(120);
     doors.classList.add('is-open');
-    sfx.wind();
   }
 
   function askName(prompt) {

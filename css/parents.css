@@ -111,3 +111,55 @@
 .db-films__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .db-film video { width: 100%; border-radius: 16px; display: block; background: #000; aspect-ratio: 16 / 9; }
 .db-film figcaption { text-align: center; font-weight: 800; color: var(--gold); margin-top: 4px; }
+
+/* ——— صفحة الأهالي بثيم نهاري هادئ للكبار (الليل والنجوم لعالم الطفل) ——— */
+body[data-route="parents"] { --pa-ink: #14254a; --pa-soft: #5f5a49; --pa-card: #fff; --pa-line: #ece3cc; background: linear-gradient(180deg, #fbf6ea, #f3ecdc) fixed; color: var(--pa-ink); }
+body[data-route="parents"]::before { background: linear-gradient(180deg, #fbf6ea, #f1e9d6); }
+body[data-route="parents"] #sky, body[data-route="parents"] .moon, body[data-route="parents"] #ground { opacity: 0; transition: opacity .5s; }
+body[data-route="parents"]::after { opacity: .025; }
+body[data-route="parents"] .brand { color: var(--pa-ink); text-shadow: none; }
+body[data-route="parents"] .iconbtn, body[data-route="parents"] .chip { background: #fff; color: var(--pa-ink); border-color: var(--pa-line); box-shadow: 0 2px 8px rgba(60, 45, 10, .08); }
+body[data-route="parents"] #nameChip { color: var(--pa-ink); border-color: var(--pa-line); }
+body[data-route="parents"] .backlink { background: #fff; color: var(--pa-ink); border-color: var(--pa-line); }
+body[data-route="parents"] .page__head h1 { color: var(--pa-ink); text-shadow: none; }
+body[data-route="parents"] .page__head p { color: var(--pa-soft); }
+.pa__trust { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 20px; background: var(--pa-ink, #14254a); color: #f1ead6; font-size: .92rem; line-height: 1.75; }
+.pa__trust::before { content: ''; flex: 0 0 auto; width: 26px; height: 30px; margin-top: 2px; background: #ffd77a;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 28'%3E%3Cpath d='M12 1l10 4v8c0 6.5-4.3 11.5-10 14C6.3 24.5 2 19.5 2 13V5z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 28'%3E%3Cpath d='M12 1l10 4v8c0 6.5-4.3 11.5-10 14C6.3 24.5 2 19.5 2 13V5z'/%3E%3C/svg%3E") center / contain no-repeat; }
+body[data-route="parents"] .db, body[data-route="parents"] .pa__card, body[data-route="parents"] .pa__src {
+  background: var(--pa-card); border: 0; box-shadow: 0 1px 0 var(--pa-line), 0 10px 28px rgba(60, 45, 10, .08); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--pa-ink); }
+body[data-route="parents"] .db h2, body[data-route="parents"] .db h3, body[data-route="parents"] .pa__src h2 { color: var(--pa-ink); }
+body[data-route="parents"] .db__intro, body[data-route="parents"] .pa__src-intro, body[data-route="parents"] .db-films p { color: var(--pa-soft); }
+body[data-route="parents"] .db-tab { background: #faf6ec; color: var(--pa-ink); border-color: var(--pa-line); }
+body[data-route="parents"] .db-tab[aria-selected="true"] { background: #fff; border-color: var(--pa-ink); box-shadow: inset 0 0 0 1px var(--pa-ink); }
+body[data-route="parents"] .db-tile { background: #fbf7ee; border: 1px solid var(--pa-line); }
+body[data-route="parents"] .db-tile small, body[data-route="parents"] .db-shelf span { color: var(--pa-soft); }
+body[data-route="parents"] .db-tile b { color: var(--pa-ink); font-size: 1.4rem; }
+body[data-route="parents"] .db-tile span { color: #6f6a58; }
+body[data-route="parents"] .db-bar { background: #ede4cd; }
+body[data-route="parents"] .db-bar i { background: linear-gradient(90deg, #2a8f84, #e0ad3e); }
+body[data-route="parents"] .db-shelf b, body[data-route="parents"] .db-learn__row { color: #3c3a33; }
+body[data-route="parents"] .db-learn__row b, body[data-route="parents"] .db-tips ul { color: var(--pa-ink); }
+body[data-route="parents"] .db-film figcaption, body[data-route="parents"] .pa__story h3 { color: #9a6c12; }
+body[data-route="parents"] .pa__intro { color: var(--pa-ink); }
+body[data-route="parents"] .pa__card ul, body[data-route="parents"] .pa__src-base, body[data-route="parents"] .pa__story ul { color: #47443a; }
+body[data-route="parents"] .pa__shelf { background: #fbf7ee; border-color: var(--pa-line); }
+body[data-route="parents"] .pa__shelf summary { color: var(--pa-ink); }
+body[data-route="parents"] .pa__note { color: #1f7a70; }
+body[data-route="parents"] .pa__credit { color: var(--pa-soft); }
+body[data-route="parents"] .btn--ghost { color: var(--pa-ink); background: #fff; border-color: var(--pa-ink); box-shadow: 0 4px 0 #d8cdb0; }
+/* أسبوعه في رسم واحد */
+.db-week { padding: 14px; border-radius: 20px; background: #fbf7ee; border: 1px solid var(--pa-line, #ece3cc); }
+.db-week header { display: grid; gap: 2px; margin-bottom: 10px; }
+.db-week header small { color: var(--pa-soft, #5f5a49); font-size: .8rem; }
+.db-week__bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; height: 130px; }
+.db-week__day { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; gap: 3px; }
+.db-week__day i { align-self: end; width: min(100%, 26px); min-height: 4px; height: var(--h); border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, #e9b94f, #c9902a); transform-origin: bottom; animation: db-grow .9s var(--ease-out) backwards; animation-delay: var(--d); }
+.db-week__day.is-today i { background: linear-gradient(180deg, #3a7fd8, #14254a); }
+.db-week__day.is-later i { opacity: .25; }
+.db-week__day b { font-size: .75rem; color: var(--pa-ink, #14254a); min-height: 1.1em; }
+.db-week__day small { font-size: .66rem; color: var(--pa-soft, #5f5a49); position: relative; padding-bottom: 9px; }
+.db-week__day small::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #e2d8bf; }
+.db-week__day.is-seen small::after { background: #2a8f84; box-shadow: 0 0 6px #2a8f84; }
+@keyframes db-grow { from { transform: scaleY(0); } }
