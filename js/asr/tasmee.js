@@ -37,9 +37,9 @@ export function prepare(onProgress) {
 }
 
 /** يتعرّف على مقطع صوتي (16 كيلوهرتز) ويطابقه بكلمات النص (رموز كل كلمة) */
-export function recognize(audio, target, before = []) {
+export function recognize(audio, target, before = [], back = 0) {
   const id = ++seq;
-  return new Promise((res, rej) => { waiting.set(id, { res, rej }); worker.postMessage({ type: 'run', id, audio, target, before }, [audio.buffer]); });
+  return new Promise((res, rej) => { waiting.set(id, { res, rej }); worker.postMessage({ type: 'run', id, audio, target, before, back }, [audio.buffer]); });
 }
 
 // ——— المايك وكشف الكلام والوقفات ———
