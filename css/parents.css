@@ -88,7 +88,7 @@
 .db h2 { font-size: 1.4rem; font-weight: 800; color: var(--gold); }
 .db h3 { font-size: 1.1rem; font-weight: 800; color: var(--gold); margin-bottom: 6px; }
 .db__intro { color: #cfe0f5; line-height: 1.7; }
-.db__tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.db__tabs { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 4px; }
 .db-tab { display: flex; align-items: center; gap: 6px; padding: 4px 14px 4px 8px; border-radius: 999px; font: inherit; font-weight: 800; color: var(--kid); background: rgba(255, 255, 255, .05); border: 2px solid color-mix(in srgb, var(--kid) 35%, transparent); cursor: pointer; white-space: nowrap; }
 .db-tab .kid-lantern { width: 26px; }
 .db-tab[aria-selected="true"] { background: color-mix(in srgb, var(--kid) 18%, transparent); border-color: var(--kid); }
@@ -163,3 +163,5 @@ body[data-route="parents"] .btn--ghost { color: var(--pa-ink); background: #fff;
 .db-week__day small::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #e2d8bf; }
 .db-week__day.is-seen small::after { background: #2a8f84; box-shadow: 0 0 6px #2a8f84; }
 @keyframes db-grow { from { transform: scaleY(0); } }
+.db-tab--add { --kid: #9fb0d0; border-style: dashed; text-decoration: none; padding-inline: 14px; }
+body[data-route="parents"] .db-tab--add { color: var(--pa-ink); border-style: dashed; background: transparent; }

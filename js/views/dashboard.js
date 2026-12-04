@@ -25,6 +25,9 @@ export default async function dashboard(ui) {
       b.addEventListener('click', () => { sfx.tap(); sel = k.id; tabs(); body(); });
       $('.db__tabs').append(b);
     });
+    const m = html('<a class="db-tab db-tab--add" href="#/kids"></a>');
+    m.textContent = t.manage;
+    $('.db__tabs').append(m);
   };
 
   function tile(label, value, sub, pct) {

@@ -34,3 +34,19 @@
 .kd-del { margin-top: 4px; font: inherit; font-size: .85rem; font-weight: 800; color: #ffb0a0; background: none; border: none; text-decoration: underline; cursor: pointer; }
 .kd-del.is-armed { color: #fff; background: #b8483c; border-radius: 12px; padding: 6px 12px; text-decoration: none; }
 .kd__note { font-size: .88rem; line-height: 1.7; color: #9fb0d0; text-align: center; }
+
+/* شاشة «من أنت؟» عند فتح التطبيق */
+.kp { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: calc(20px + var(--safe-t, 0px)) 16px calc(20px + var(--safe-b, 0px)); background: radial-gradient(circle at 50% 30%, rgba(30, 52, 100, .88), rgba(6, 14, 32, .96) 75%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); overflow-y: auto; animation: kp-in .45s var(--ease-out) both; }
+.kp.is-out { animation: kp-out .4s ease forwards; pointer-events: none; }
+.kp__in { width: min(640px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; }
+.kp h2 { font-size: clamp(2rem, 7vw, 2.8rem); font-weight: 800; color: var(--gold); text-shadow: 0 0 24px rgba(255, 215, 122, .45); animation: word-in .6s var(--ease-out) backwards; }
+.kp p { font-size: 1.05rem; font-weight: 700; color: #cfe0f5; animation: word-in .6s var(--ease-out) .1s backwards; }
+.kp__grid { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 12px; margin-top: 6px; }
+.kp-card { min-height: 180px; }
+.kp-card:focus-visible { outline: 3px solid var(--kid); outline-offset: 3px; }
+.kp.is-chosen .kp-card:not(.is-chosen) { opacity: .25; transform: scale(.94); transition: opacity .3s, transform .3s; }
+.kp-card.is-chosen { transform: scale(1.08); box-shadow: 0 0 40px color-mix(in srgb, var(--kid) 70%, transparent); transition: transform .3s var(--ease-out); }
+.kp__add { margin-top: 4px; font-weight: 800; font-size: .92rem; color: #9fb0d0; text-decoration: underline; }
+@keyframes kp-in { from { opacity: 0; } }
+@keyframes kp-out { to { opacity: 0; transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .kp, .kp.is-out { animation-duration: .01s; } }
