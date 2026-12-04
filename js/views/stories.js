@@ -1,6 +1,6 @@
 // القسم 2: الحكايات «الشاهد يحكي» — قائمة القصص + مشغّل الفيلم التفاعلي.
 // يقرأ النص من content/stories.json والإخراج البصري من content/scenes.json.
-import { content, fill, html, num, pick, store, wait } from '../core.js';
+import { content, dayKey, fill, html, num, pick, store, wait } from '../core.js';
 import { Stage, thumbnail } from '../film/engine.js';
 import { createSiraj } from '../siraj.js';
 import { sparkle } from '../sky.js';
@@ -70,7 +70,7 @@ function list(el, { ui, go }, all, lib) {
         tag.textContent = done ? `★ ${t.done}` : it === nextUp ? t.next_up : t.new;
         tag.classList.toggle('is-done', done);
         li.classList.toggle('is-done', done); li.classList.toggle('is-next', it === nextUp);
-        a.addEventListener('click', e => { e.preventDefault(); sfx.door(); go(a.getAttribute('href'), a); });
+        a.addEventListener('click', e => { e.preventDefault(); sfx.door(); go(a.getAttribute('href'), a, { img: a.querySelector('img')?.currentSrc, story: true }); });
         a.querySelector('img').addEventListener('error', e => { e.target.parentElement.outerHTML = thumbnail(spec); }, { once: true }); // حكاية بلا غلاف مصوَّر بعد
         li.append(a);
       } else {
@@ -249,9 +249,13 @@ function player(el, { ui, lines, go }, story, dir, voice) {
 
   // بطاقة العنوان
   function openTitle() {
-    const card = html(`<div class="fcard fcard--title"><small></small><h1></h1><div class="fcard__btns"><button class="btn" type="button" data-act="kid"></button><button class="btn btn--ghost" type="button" data-act="parent"></button></div><p class="fcard__hint"></p></div>`);
+    const card = html(`<div class="fcard fcard--title"><p class="fcard__wit"></p><small></small><h1></h1><div class="fcard__btns"><button class="btn" type="button" data-act="kid"></button><button class="btn btn--ghost" type="button" data-act="parent"></button></div><p class="fcard__hint"></p></div>`);
     card.querySelector('small').textContent = story.category;
     card.querySelector('h1').textContent = story.title;
+    // «يحكيها لك: السفينة» — اسم الشاهد من العنوان بلا فعل «يحكي/تحكي»
+    const who = story.title.replace(/\s+(يحكي|تحكي|تحكيان)$/u, '');
+    const wit = card.querySelector('.fcard__wit');
+    if (who !== story.title && t.told_by) { const [pre, post = ''] = t.told_by.split('{w}'); const b = document.createElement('b'); b.textContent = who; wit.append(pre, b, post); } else wit.remove();
     card.querySelector('.fcard__hint').textContent = t.parent_hint;
     const start = asParent => {
       parent = asParent; film.classList.toggle('film--parent', parent);
@@ -309,7 +313,7 @@ function player(el, { ui, lines, go }, story, dir, voice) {
     busy = true;
     const first = !store.state.completed.includes(story.id);
     store.set({
-      lastStory: story.title,
+      lastStory: story.title, storyDay: dayKey(),
       completed: first ? [...store.state.completed, story.id] : store.state.completed,
       stars: store.state.stars + (first ? t.stars_n : 0)
     });

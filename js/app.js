@@ -1,7 +1,8 @@
 // نقطة البداية: الموجّه (hash router)، الانتقالات بين الصفحات، وشريط الأعلى.
-import { store, kids, content, dayPart, wait, reducedMotion, touchDay } from './core.js';
+import { store, kids, content, dayPart, dayKey, wait, reducedMotion, touchDay } from './core.js';
 import { signSvg } from './kids-art.js';
-import { initSky, initFx, setKidStars } from './sky.js';
+import { initSky, initFx, setKidStars, sparkle } from './sky.js';
+import { SIRAJ_SVG } from './siraj.js';
 import { sfx, setSound } from './audio.js';
 import home from './views/home.js';
 
@@ -15,7 +16,6 @@ const routes = {
 };
 
 const view = document.getElementById('view');
-const veil = document.getElementById('veil');
 const soundBtn = document.getElementById('soundBtn');
 const nameChip = document.getElementById('nameChip');
 let ctx, cleanup, rendering = Promise.resolve();
@@ -51,21 +51,91 @@ async function render() {
 
 const queueRender = () => (rendering = rendering.then(render).catch(console.error));
 
-/** انتقال «دخول الباب»: نور يتسع من العنصر ثم تظهر الصفحة الجديدة. */
-async function go(hash, origin) {
+/**
+ * لغة الحركة الموحّدة: الصفحة الجديدة تكبر من العنصر الملموس نفسه حتى تملأ الشاشة،
+ * والصفحة القديمة تبقى صورةً تحتها حتى يكتمل الانتقال (لا وميض ولا صفحة فارغة).
+ * opts.img: غلاف الحكاية، يذوب في المشهد الحي وهو يكبر.
+ * opts.story: أول حكاية في اليوم يفتحها سِراج بنفسه (يطير إليها ونوره يكشفها)، وما بعدها بالتكبير.
+ */
+async function go(hash, origin, opts = {}) {
   if (location.hash === hash || (hash === '#/' && !location.hash)) return;
   if (!origin || reducedMotion()) { location.hash = hash; return; }
-  const b = origin.getBoundingClientRect();
-  veil.style.setProperty('--x', `${b.left + b.width / 2}px`);
-  veil.style.setProperty('--y', `${b.top + b.height / 2}px`);
-  veil.className = 'is-on';
-  await wait(360);
+  const b = origin.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  const r = parseFloat(getComputedStyle(origin).borderTopLeftRadius) || 22;
+  const lantern = opts.story && store.state.lampDay !== dayKey();
+  if (lantern) { store.set({ lampDay: dayKey() }); await lanternFly(b); }
+
+  // صورة ثابتة من الصفحة القديمة تبقى تحت الجديدة أثناء الانتقال
+  const ghost = view.cloneNode(true);
+  ghost.removeAttribute('id'); ghost.className = 'ghost-view'; ghost.setAttribute('aria-hidden', 'true');
+  ghost.style.top = `${view.getBoundingClientRect().top}px`;
+  document.body.append(ghost);
+  let cover;
+  if (opts.img && !lantern) {
+    cover = new Image(); cover.alt = ''; cover.className = 'warp-cover'; cover.src = opts.img;
+    Object.assign(cover.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px`, borderRadius: `${r}px` });
+    document.body.append(cover);
+  }
+  view.classList.add('is-warping');
   location.hash = hash;
-  await wait(60);
+  await wait(30);
   await rendering;
-  veil.className = 'is-on is-off';
-  await wait(320);
-  veil.className = '';
+  const target = view.querySelector('.film') || view;
+  const t = target.getBoundingClientRect();
+  target.style.clipPath = 'inset(50%)';
+  // المشهد يُكشف بعد أن يُرسم (لا تظهر شاشة سوداء من خلال النافذة)
+  for (let n = 0; n < 40 && view.querySelector('.stage__cut.is-on'); n++) await wait(20);
+  const dur = lantern ? 820 : opts.img ? 640 : 480, ease = lantern ? 'cubic-bezier(.5,0,.2,1)' : 'cubic-bezier(.2,.85,.25,1)';
+  let from, to;
+  if (lantern) {
+    const cx = b.left + b.width / 2 - t.left, cy = b.top + b.height / 2 - t.top;
+    const R = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 30;
+    from = `circle(0px at ${cx}px ${cy}px)`; to = `circle(${R}px at ${cx}px ${cy}px)`;
+    ring(b.left + b.width / 2, b.top + b.height / 2, R, dur, ease);
+  } else {
+    const ins = (top, right, bottom, left, rad) => `inset(${top}px ${right}px ${bottom}px ${left}px round ${rad}px)`;
+    from = ins(b.top - t.top, t.right - b.right, t.bottom - b.bottom, b.left - t.left, r); to = ins(0, 0, 0, 0, 0);
+  }
+  view.classList.remove('is-warping');
+  const anim = target.animate([{ clipPath: from }, { clipPath: to }], { duration: dur, easing: ease });
+  // الصفحات الشفافة: الصورة القديمة تذوب حتى لا تتراكب مع الجديدة
+  if (target === view) ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur * 0.7, easing: 'ease-out', fill: 'forwards' });
+  if (cover) cover.animate([
+    { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px`, opacity: 1 },
+    { left: '0px', top: `${(H - W * b.height / b.width) / 2}px`, width: `${W}px`, height: `${W * b.height / b.width}px`, opacity: 0 }
+  ], { duration: dur * 0.8, easing: ease, fill: 'forwards' });
+  await anim.finished.catch(() => {});
+  target.style.clipPath = '';
+  ghost.remove(); cover?.remove();
+}
+
+/** سِراج يطير من أعلى الشاشة إلى الغلاف ويتوهّج فوقه. */
+async function lanternFly(b) {
+  const W = innerWidth, cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+  const lamp = document.createElement('div');
+  lamp.className = 'warp-lamp'; lamp.innerHTML = SIRAJ_SVG;
+  document.body.append(lamp);
+  sfx.wind?.();
+  const sx = W / 2, sy = 40, mx = (sx + cx) / 2 + (cx < sx ? 60 : -60), my = Math.min(sy, cy) + Math.abs(cy - sy) * 0.3;
+  await lamp.animate([
+    { transform: `translate(${sx}px,${sy}px) translate(-50%,-50%) scale(.5) rotate(12deg)`, opacity: 0 },
+    { transform: `translate(${mx}px,${my}px) translate(-50%,-50%) scale(1) rotate(-8deg)`, opacity: 1, offset: .55 },
+    { transform: `translate(${cx}px,${cy}px) translate(-50%,-50%) scale(1.1) rotate(0deg)`, opacity: 1 }
+  ], { duration: 900, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' }).finished;
+  lamp.classList.add('is-bright');
+  sfx.glow?.();
+  sparkle(lamp, { count: 26, power: 6 });
+  await wait(280);
+  sfx.door?.();
+  lamp.animate([{ opacity: 1 }, { opacity: 0, scale: 2.2 }], { duration: 600, delay: 150, fill: 'forwards' }).onfinish = () => lamp.remove();
+}
+
+/** حلقة نور تتسع مع كشف الصفحة. */
+function ring(x, y, R, dur, ease) {
+  const el = document.createElement('div');
+  el.className = 'warp-ring'; el.style.left = `${x}px`; el.style.top = `${y}px`;
+  document.body.append(el);
+  el.animate([{ width: '24px', height: '24px', opacity: 1 }, { width: `${R * 2}px`, height: `${R * 2}px`, opacity: 0 }], { duration: dur, easing: ease, fill: 'forwards' }).onfinish = () => el.remove();
 }
 
 async function start() {
