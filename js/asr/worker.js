@@ -120,7 +120,10 @@ function lev(a, b) {
   return prev[b.length];
 }
 // تسامح يسير: حرف واحد في الكلمة الطويلة لا يُعدّ خطأ (قد يكون من النموذج لا من الطفل)
-const same = (a, b) => a === b || (Math.min(a.length, b.length) >= 5 && lev(a, b) <= 1);
+// والوصل: تنوين آخر الآية يُنطق نونًا (ضبحًا ← ضبحن)، والتاء المربوطة تاءً (نعمةً ← نعمتن)
+const wasl = w => w.length < 4 ? w : w.replace(/ن$/, '').replace(/ت$/, 'ه'); // لا يُمسّ القصير (مَن/ما)
+const same = (a, b) => a === b || wasl(a) === wasl(b) || wasl(wasl(a)) === wasl(b) || wasl(a) === wasl(wasl(b))
+  || (Math.min(a.length, b.length) >= 5 && lev(a, b) <= 1);
 
 // ——— الفك الجشِع خطوة خطوة بذاكرة المفاتيح ———
 async function greedy(h, maxTok) {
@@ -156,12 +159,13 @@ async function greedy(h, maxTok) {
 }
 
 // محاذاة كلمات القراءة على كلمات النص: لكل كلمة من النص حالها، والنهاية حيث توقف الطفل
-function align(heard, target) {
+// back: كلمات مراجعة قبل الموضع الحالي، يجوز أن يبدأ الطفل من أيٍّ منها (إعادة آية لتصحيحها)
+function align(heard, target, back = 0) {
   const H = heard.map(skel), T = target.map(w => skel(detok(w.map(id => toNew.get(id)))));
   const n = H.length, m = T.length, INF = 1e9;
   const D = Array.from({ length: n + 1 }, () => new Float64Array(m + 1).fill(INF)), B = Array.from({ length: n + 1 }, () => new Int8Array(m + 1));
   D[0][0] = 0;
-  for (let j = 1; j <= m; j++) { D[0][j] = j; B[0][j] = 2; }
+  for (let j = 1; j <= m; j++) { D[0][j] = Math.max(0, j - back); B[0][j] = 2; }
   for (let i = 1; i <= n; i++) for (let j = 0; j <= m; j++) {
     let v = D[i - 1][j] + 1, b = 1; // كلمة زائدة (تكرار أو تردد)
     if (j > 0) {
@@ -172,9 +176,9 @@ function align(heard, target) {
     D[i][j] = v; B[i][j] = b;
   }
   let end = 0; for (let j = 0; j <= m; j++) if (D[n][j] < D[n][end] || (D[n][j] === D[n][end] && j > end)) end = j;
-  const state = new Array(end).fill('miss'), got = new Array(end).fill('');
+  const state = Array.from({ length: end }, (_, k) => k < back ? null : 'miss'), got = new Array(end).fill('');
   let i = n, j = end;
-  while (i > 0 || j > 0) {
+  while (i > 0 || j > back) {
     const b = B[i][j];
     if (b === 3) { state[j - 1] = 'ok'; i--; j--; }
     else if (b === 4) { state[j - 1] = 'err'; got[j - 1] = heard[i - 1]; i--; j--; }
@@ -196,7 +200,7 @@ onmessage = async ({ data }) => {
       const t1 = performance.now();
       const text = await greedy(h, Math.round(secs * 14 + 16));
       const heard = (data.before || []).concat(text.split(/\s+/).filter(Boolean)); // وما بقي بلا مطابقة من المقطع السابق
-      postMessage({ type: 'result', id: data.id, text, ...align(heard, data.target), ms: [Math.round(t1 - t0), Math.round(performance.now() - t1)] });
+      postMessage({ type: 'result', id: data.id, text, ...align(heard, data.target, data.back || 0), ms: [Math.round(t1 - t0), Math.round(performance.now() - t1)] });
     }
   } catch (err) { postMessage({ type: 'error', id: data.id, message: String(err?.message || err) }); }
 };

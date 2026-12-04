@@ -11,9 +11,10 @@ const RANK = { ok: 1, miss: 2, err: 3 };
 /** ctx: {root, t, n, meta, text, ayahEl, sheet, start, stopAudio, mark, mine, hidden: () => bool, setHidden} */
 export function tasmee(ctx) {
   const { root, t, n, meta, text, ayahEl } = ctx;
-  let pending = [], engine = null, listener = null, words = null, p = 0, from = 0, queue = Promise.resolve(), busy = 0, on = false, listening = false, alive = true;
+  let fixMode = false, fixedAll = 0, pending = [], engine = null, listener = null, words = null, p = 0, from = 0, queue = Promise.resolve(), busy = 0, on = false, listening = false, alive = true;
   const stats = { ok: 0, err: 0, miss: 0 };
-  const status = new Map(); // "k:u" ← أسوأ حال للكلمة العثمانية
+  const wst = new Map(); // رقم الكلمة ← {s, got}: آخر حكم على كل كلمة (والتصحيح يرفعه إلى صحيحة)
+  const group = new Map(); // "k:u" ← أرقام الكلمات التي تكوّن الكلمة العثمانية الواحدة
   const panel = html(`
     <div class="qr-rec" hidden>
       <button type="button" class="qr-rec__x" aria-label=""><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg></button>
@@ -27,6 +28,8 @@ export function tasmee(ctx) {
   panel.querySelector('.qr-rec__done').textContent = t.rec_done;
 
   const paintCount = () => {
+    stats.ok = stats.err = stats.miss = 0;
+    wst.forEach(v => stats[v.s]++);
     const [a, b, c] = panel.querySelectorAll('.qr-rec__count em');
     a.textContent = `✓ ${num(stats.ok)}`; b.textContent = `✗ ${num(stats.err)}`; c.textContent = fill(t.rec_missed, { n: num(stats.miss) });
     b.hidden = !stats.err; c.hidden = !stats.miss;
@@ -36,7 +39,8 @@ export function tasmee(ctx) {
   async function loadWords() {
     const r = (await content(`mushaf/r${meta.b}`))[String(n)];
     words = [];
-    r.forEach(([ws, map], k) => ws.forEach((ids, j) => words.push({ k, u: map ? map[j] : j, ids })));
+    r.forEach(([ws, map], k) => ws.forEach((ids, j) => words.push({ k, u: map ? map[j] : j, ids, i: words.length })));
+    words.forEach(w => { const key = `${w.k}:${w.u}`; group.set(key, (group.get(key) || []).concat(w.i)); });
   }
 
   // ——— الدخول: دعم المتصفح، ثم تحميل النموذج أول مرة بإذن، ثم المايك ———
@@ -103,6 +107,7 @@ export function tasmee(ctx) {
 
   function nowAyah() {
     root.querySelectorAll('.qr-ayah.is-target').forEach(x => x.classList.remove('is-target'));
+    if (fixMode) { if (!busy) setSay(t.rec_fix_now); return; }
     if (p >= words.length) return;
     const k = words[p].k; ayahEl(k).classList.add('is-target');
     if (!busy) setSay(listening ? fill(t.rec_read, { a: num(k + 1) }) : t.rec_paused);
@@ -112,10 +117,14 @@ export function tasmee(ctx) {
   function handle(seg) {
     busy++; setSay(t.rec_check); orb.classList.add('is-busy');
     queue = queue.then(async () => {
-      if (!on || p >= words.length) return;
-      const win = words.slice(p, p + 60);
+      if (!on || (p >= words.length && !stats.err && !stats.miss)) return;
+      // مراجعة: يجوز أن يعيد الطفل الآية الحالية أو آية فيها خطأ قريب ليصحّحه
+      let L = p;
+      if (p > from) { L = p - 1; const k = words[L].k; while (L > from && words[L - 1].k === k) L--; }
+      for (let i = Math.max(from, p - 40); i < L; i++) if (wst.get(i)?.s !== 'ok') { L = Math.max(from, i); while (L > from && words[L - 1].k === words[i].k) L--; break; }
+      const win = words.slice(L, p + 60), back = p - L;
       let r;
-      try { r = await engine.recognize(seg, win.map(w => w.ids), pending); } catch { setSay(t.rec_fail); return; }
+      try { r = await engine.recognize(seg, win.map(w => w.ids), pending, back); } catch { setSay(t.rec_fail); return; }
       if (!on) return;
       // مقطع لا يطابق شيئًا: تُحفظ كلماته لتُحاذى مع المقطع التالي (فيُعرف أنها قُرئت مكان كلمات النص)
       if (!r.state.some(s => s === 'ok')) {
@@ -124,24 +133,38 @@ export function tasmee(ctx) {
         return;
       }
       pending = []; ctx.flash('');
-      r.state.forEach((s, i) => paintWord(win[i], s, r.got[i]));
-      p += r.end;
+      let fixed = 0;
+      r.state.forEach((s, i) => { if (s) fixed += setWord(win[i], s, r.got[i], i < back); });
+      fixedAll += fixed;
+      if (fixed) ctx.flash(fill(t.rec_fixed, { n: num(fixed) }));
+      p = Math.max(p, L + r.end);
       const last = win[r.end - 1];
       if (last) ayahEl(last.k).scrollIntoView({ behavior: 'smooth', block: 'center' });
       paintCount();
-      if (p >= words.length) finish();
+      // آخر السورة: إن بقيت أخطاء يبقى المايك مفتوحًا ليعيد آياتها، ثم «انتهيت»
+      if (p >= words.length) { if (!stats.err && !stats.miss) finish(); else { fixMode = true; } }
     }).finally(() => { if (--busy === 0) { orb.classList.remove('is-busy'); if (on) nowAyah(); } });
   }
 
-  function paintWord(w, s, got) {
-    stats[s]++;
-    const key = `${w.k}:${w.u}`, prev = status.get(key);
-    if (prev && RANK[prev.s] >= RANK[s]) return;
-    status.set(key, { s, got });
+  // review: كلمة سبق الحكم عليها؛ لا تُرفع إلا إلى «صحيحة» (تصحيح)، ولا تُخفَض بإعادة القراءة
+  function setWord(w, s, got, review) {
+    const prev = wst.get(w.i);
+    if (review || prev) {
+      if (s !== 'ok' || !prev || prev.s === 'ok') return 0;
+    }
+    wst.set(w.i, { s, got });
+    paintWord(w, prev && s === 'ok');
+    return prev && s === 'ok' ? 1 : 0;
+  }
+  function paintWord(w, fixed) {
+    const key = `${w.k}:${w.u}`;
+    let s = 'ok';
+    for (const i of group.get(key)) { const v = wst.get(i); if (v && RANK[v.s] > RANK[s]) s = v.s; }
     const el = ayahEl(w.k).querySelectorAll('.qr-w')[w.u];
     if (!el) return;
     el.classList.remove('is-ok', 'is-err', 'is-miss'); el.classList.add(`is-${s}`);
-    if (s === 'ok') sparkle(el, { count: 3, power: 2 });
+    el.classList.toggle('is-fixed', !!fixed && s === 'ok');
+    if (s === 'ok') sparkle(el, { count: fixed ? 10 : 3, power: fixed ? 4 : 2 });
     // في وضع الإخفاء تنكشف الكلمة حين يقرؤها
     el.classList.add('is-said');
   }
@@ -166,13 +189,13 @@ export function tasmee(ctx) {
   function finish() {
     if (summed) return; summed = true;
     pauseListen(false);
-    const total = stats.ok + stats.err + stats.miss, perfect = from === 0 && !stats.err && !stats.miss;
+    const total = stats.ok + stats.err + stats.miss, perfect = from === 0 && !stats.err && !stats.miss && !fixedAll;
     let star = false;
     if (perfect) { const st = ctx.mine()[n] || {}; star = !st.recited; ctx.mark(n, { recited: true }); if (star) store.set({ stars: store.state.stars + 1 }); }
     const body = html(`<div class="qr-sum"><h2></h2><p class="qr-sum__big"></p><p class="qr-sum__p"></p><div class="qr-sum__btns"><button type="button" class="btn qr-sum__again"></button><button type="button" class="qr__opt qr-sum__close"></button></div></div>`);
-    body.querySelector('h2').textContent = !stats.err && !stats.miss ? t.rec_great : t.rec_good;
+    body.querySelector('h2').textContent = !stats.err && !stats.miss ? (fixedAll ? t.rec_fixed_all : t.rec_great) : t.rec_good;
     body.querySelector('.qr-sum__big').textContent = fill(t.rec_score, { ok: num(stats.ok), all: num(total) });
-    body.querySelector('.qr-sum__p').textContent = star ? fill(t.rec_star, { name: ctx.plainName }) : stats.err || stats.miss ? t.rec_fix_hint : t.rec_keep;
+    body.querySelector('.qr-sum__p').textContent = fixedAll && !stats.err && !stats.miss ? t.rec_fixed_hint : star ? fill(t.rec_star, { name: ctx.plainName }) : stats.err || stats.miss ? t.rec_fix_hint : t.rec_keep;
     body.querySelector('.qr-sum__again').textContent = t.rec_again;
     body.querySelector('.qr-sum__close').textContent = t.close;
     const close = ctx.sheet(body);
@@ -185,9 +208,9 @@ export function tasmee(ctx) {
   function reset() {
     on = false; pauseListen(false);
     root.classList.remove('is-rec'); panel.hidden = true;
-    root.querySelectorAll('.qr-w.is-ok, .qr-w.is-err, .qr-w.is-miss, .qr-w.is-said').forEach(x => x.classList.remove('is-ok', 'is-err', 'is-miss', 'is-said'));
+    root.querySelectorAll('.qr-w.is-ok, .qr-w.is-err, .qr-w.is-miss, .qr-w.is-said').forEach(x => x.classList.remove('is-ok', 'is-err', 'is-miss', 'is-said', 'is-fixed'));
     root.querySelectorAll('.qr-ayah.is-target').forEach(x => x.classList.remove('is-target'));
-    status.clear(); stats.ok = stats.err = stats.miss = 0; summed = false; pending = [];
+    wst.clear(); fixMode = false; fixedAll = 0; stats.ok = stats.err = stats.miss = 0; summed = false; pending = [];
   }
   panel.querySelector('.qr-rec__x').addEventListener('click', () => { sfx.tap(); reset(); });
   panel.querySelector('.qr-rec__done').addEventListener('click', () => {

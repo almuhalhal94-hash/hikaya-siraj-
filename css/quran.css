@@ -156,6 +156,7 @@
 .qr-rec__done { white-space: nowrap; }
 .qr-ayah.is-target { background: rgba(40, 170, 155, .13); border-radius: 10px; box-shadow: 0 0 0 4px rgba(40, 170, 155, .13); }
 .qr-w.is-ok { color: #0d7a48; }
+.qr-w.is-ok.is-fixed { background: rgba(13, 122, 72, .12); border-radius: 8px; box-shadow: inset 0 -2px 0 rgba(13, 122, 72, .55); }
 .qr-w.is-err { color: #b0261b; background: rgba(230, 70, 50, .14); box-shadow: inset 0 -3px 0 #e0483a; cursor: pointer; }
 .qr-w.is-miss { color: #8a4f00; background: rgba(240, 160, 40, .2); box-shadow: inset 0 -3px 0 #e8a33a; cursor: pointer; }
 .qr.is-hiding .qr-ayah:not(.is-shown) .qr-w.is-said { filter: none; opacity: 1; }
