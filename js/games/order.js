@@ -1,10 +1,23 @@
 // لعبة «رتّب أحداث الحكاية»: بطاقات تُسحب (أو تُحرَّك بالسهمين) إلى ترتيبها الصحيح.
-import { fill, html, num, wait } from '../core.js';
+import { fill, html, num, store, wait } from '../core.js';
 import { sparkle } from '../sky.js';
 import { sfx } from '../audio.js';
 import { choose as pickFor, mark } from './memory.js';
 
+// «اسمع الحكاية ثم ارجع»: تُحفظ الجولة (الحكاية والترتيب الحالي) قبل فتح الحكاية،
+// ويقرؤها مشغّل الحكايات ليعيد الطفل إلى اللعبة نفسها، ثم تستعيدها اللعبة كما تركها.
+export const BACK_KEY = 'hikaya-siraj:back';
+function takeResume(hash) {
+  try {
+    const b = JSON.parse(sessionStorage.getItem(BACK_KEY) || 'null');
+    sessionStorage.removeItem(BACK_KEY);
+    return b && b.hash === hash && Date.now() - b.at < 3600e3 ? b : null;
+  } catch { return null; }
+}
+
 const GRIP = '<svg class="od__grip" viewBox="0 0 16 24" aria-hidden="true"><path d="M5 5h.01M11 5h.01M5 12h.01M11 12h.01M5 19h.01M11 19h.01" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"/></svg>';
+
+const EAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><rect x="3" y="13.500" width="5" height="7" rx="2" fill="currentColor"/><rect x="16" y="13.500" width="5" height="7" rx="2" fill="currentColor"/></svg>';
 
 export function shuffled(list) {
   const a = [...list];
@@ -14,12 +27,14 @@ export function shuffled(list) {
 
 export default function order(board, api) {
   const { level, data, t, stories, library } = api;
+  const resume = takeResume(api.hash);
   let set = data.order_events.find(e => e.story === level.story);
-  if (level.shelf) { // مستوى رفٍّ كامل: حكاية من الرف لم تُرتَّب بعد، ومقدَّم ما قرأه الطفل
+  if (resume) set = resume.set;
+  else if (level.shelf) { // مستوى رفٍّ كامل: حكاية من الرف لم تُرتَّب بعد، ومقدَّم ما قرأه الطفل
     const ids = new Set((library?.shelves.find(s => s.id === level.shelf)?.items || []).map(it => it.story).filter(Boolean));
     [set] = pickFor('order', data.order_events.filter(e => ids.has(e.story)), 1, e => e.story);
   }
-  if (level.timeline) { // ترتيب الأنبياء: أسماء متفرقة من الخط الزمني تُعرض بترتيبها الصحيح
+  else if (level.timeline) { // ترتيب الأنبياء: أسماء متفرقة من الخط الزمني تُعرض بترتيبها الصحيح
     const pickIdx = [...level.timeline.keys()].sort(() => Math.random() - 0.5).slice(0, level.count || 5).sort((a, b) => a - b);
     set = { story: null, events: pickIdx.map(i => level.timeline[i]) };
   }
@@ -27,10 +42,11 @@ export default function order(board, api) {
   const events = (level.pick || set.events.map((_, i) => i)).map(i => set.events[i]);
   const n = events.length;
   let arr; // arr[الموضع] = رقم الحدث الصحيح
-  do arr = shuffled(events.map((_, i) => i)); while (arr.every((v, i) => v === i));
+  if (resume?.arr?.length === n) arr = resume.arr;
+  else do arr = shuffled(events.map((_, i) => i)); while (arr.every((v, i) => v === i));
 
-  const root = html(`<div class="od is-intro"><p class="od__story"></p><div class="od__list" role="list"></div><button class="btn od__check" type="button"></button></div>`);
-  const list = root.querySelector('.od__list'), check = root.querySelector('.od__check');
+  const root = html(`<div class="od is-intro"><p class="od__story"></p><div class="od__list" role="list"></div><button class="btn od__check" type="button"></button><button class="od__listen" type="button" hidden>${EAR}<span></span></button></div>`);
+  const list = root.querySelector('.od__list'), check = root.querySelector('.od__check'), listen = root.querySelector('.od__listen');
   root.querySelector('.od__story').textContent = [level.title, stories.find(s => s.id === set.story)?.title].filter(Boolean).join(' · ');
   check.textContent = t.check;
 
@@ -41,7 +57,33 @@ export default function order(board, api) {
     return c;
   });
 
-  let H = 0, tries = 0, done = false, drag = null;
+  let H = 0, tries = resume?.tries || 0, done = false, drag = null;
+
+  // الحكاية التي تُسمَع: حكاية الجولة، وفي ترتيب الأنبياء حكاية أول نبي في غير مكانه.
+  const byName = name => {
+    const items = library?.shelves.find(s => s.id === 'prophets')?.items || [];
+    const it = items.find(x => x.name === name && x.story) || items.find(x => x.story && x.name.startsWith(`${name}:`));
+    return it && stories.some(s => s.id === it.story) ? it.story : null;
+  };
+  let listenTo = null;
+  function offer(storyId, name) {
+    listenTo = storyId && stories.some(s => s.id === storyId) ? storyId : null;
+    listen.hidden = !listenTo;
+    if (!listenTo) return;
+    listen.querySelector('span').textContent = name ? fill(t.listen_name, { name }) : t.listen;
+    listen.classList.remove('is-pop'); void listen.offsetWidth; listen.classList.add('is-pop');
+  }
+  listen.addEventListener('click', () => {
+    if (!listenTo || done) return;
+    sfx.tap();
+    try {
+      sessionStorage.setItem(BACK_KEY, JSON.stringify({
+        hash: api.hash, story: listenTo, at: Date.now(), set, arr, tries,
+        label: level.timeline ? t.back_timeline : t.back_story
+      }));
+    } catch { /* بلا تخزين: تفتح الحكاية وتبقى العودة بالزر العادي */ }
+    api.go(`#/stories/${encodeURIComponent(listenTo)}`, listen, { story: true });
+  });
 
   function measure() {
     cards.forEach(c => { c.style.minHeight = ''; });
@@ -113,12 +155,21 @@ export default function order(board, api) {
     } else {
       arr.forEach((k, p) => cards[k].classList.add(k === p ? 'is-right' : 'is-wrong'));
       api.oops(right ? fill(t.some_right, { n: num(right) }) : '');
+      if (level.timeline) {
+        const wrong = arr.find((k, p) => k !== p), name = events[wrong];
+        offer(byName(name), name);
+      } else offer(set.story);
+      if (listenTo) setTimeout(() => api.alive() && listen.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 700);
+      if (listenTo && tries === 1) setTimeout(() => api.alive() && !done && api.say(t.listen_hint), 2600);
     }
   });
 
   board.append(root);
   setTimeout(() => root.classList.remove('is-intro'), 1400);
-  api.say(level.timeline ? t.intro_timeline : t.intro);
+  if (resume) api.say(t.welcome_back);
+  else api.say(level.timeline ? t.intro_timeline : t.intro);
+  // حكاية لم يقرأها الطفل بعد: يُعرض عليه سماعها من البداية
+  if (!level.timeline && !store.state.completed.includes(set.story)) offer(set.story);
   measure();
   const ro = new ResizeObserver(() => { if (!drag) measure(); });
   ro.observe(list);
