@@ -189,7 +189,7 @@ async function play(el, ctx, data, id, n) {
 
   const api = {
     level: levels[idx], data, stories: stories.stories, scenes, library, t: t[id], ui, vars,
-    alive: () => alive,
+    alive: () => alive, go, hash: `#/games/${id}/${idx + 1}`,
     say: (text, extra = {}) => siraj.say(fill(text, { ...vars, ...extra })),
     cheer() { siraj.react('joy'); },
     oops(extra = '') { sfx.oops(); siraj.react('shy'); siraj.say(`${pick(lines.encourage)} ${extra}`.trim()); },
