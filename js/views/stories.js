@@ -318,7 +318,8 @@ function player(el, { ui, lines, go }, story, dir, voice) {
     busy = true;
     const first = !store.state.completed.includes(story.id);
     store.set({
-      lastStory: story.title, storyDay: dayKey(),
+      lastStory: story.title, storyDay: dayKey(), lastStoryId: story.id,
+      readLog: [...(store.state.readLog || []).slice(-199), [dayKey(), story.id]],
       completed: first ? [...store.state.completed, story.id] : store.state.completed,
       stars: store.state.stars + (first ? t.stars_n : 0)
     });

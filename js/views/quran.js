@@ -2,7 +2,7 @@
 // النص من content/mushaf (يولّده tools/mushaf_build.py من api.alquran.cloud)، والتفسير بنصه من api.quran.com (المورد 91).
 // التلاوة تُبث من verses.quran.com (وملفات العفاسي المحلية لقصار السور في assets/quran)، وتوقيت الكلمات من api.quran.com.
 // لا مؤثرات صوتية فوق القرآن.
-import { store, content, fill, html, num, wait } from '../core.js';
+import { store, content, fill, html, num, wait, dayKey } from '../core.js';
 import { sparkle } from '../sky.js';
 import { sfx } from '../audio.js';
 import { tasmee } from './tasmee-ui.js';
@@ -30,7 +30,8 @@ let blocked = false;
 document.addEventListener('securitypolicyviolation', e => { if (/media/.test(e.violatedDirective || e.effectiveDirective || '')) blocked = true; });
 const why = t => blocked ? t.preview_block : navigator.onLine === false ? t.offline : t.no_audio;
 const prefs = () => ({ rid: 7, after: 'stop', ...store.state.qset });
-function mark(n, patch) { store.set({ quran: { ...mine(), [n]: { ...mine()[n], ...patch } } }); }
+// qday: محطة «قرآني» في رحلة اليوم (سماع سورة كاملة أو حفظها أو تسميعها اليوم)
+function mark(n, patch) { store.set({ quran: { ...mine(), [n]: { ...mine()[n], ...patch } }, qday: dayKey() }); }
 let autoplay = false; // انتقال تلقائي للسورة التالية عند «متابعة المصحف»
 
 export default async function quran(el, ctx) {

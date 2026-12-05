@@ -2,6 +2,7 @@
 import { store, kids, content, dayPart, dayKey, wait, reducedMotion, touchDay } from './core.js';
 import { signSvg } from './kids-art.js';
 import { pickKid } from './kids-pick.js';
+import { record as recordJourney } from './journey.js';
 import { initSky, initFx, setKidStars, sparkle } from './sky.js';
 import { SIRAJ_SVG } from './siraj.js';
 import { sfx, setSound } from './audio.js';
@@ -46,6 +47,7 @@ async function render() {
   view.textContent = '';
   window.scrollTo(0, 0);
   setKidStars(store.state.stars);
+  recordJourney();
   cleanup = await mount(view, { ...ctx, args });
   view.classList.remove('is-leaving');
 }

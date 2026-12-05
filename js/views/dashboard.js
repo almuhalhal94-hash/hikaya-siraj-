@@ -3,13 +3,14 @@
 import { kids, readKid, content, html, num, fill, dayKey } from '../core.js';
 import { lanternSvg } from '../kids-art.js';
 import { sfx } from '../audio.js';
+import familyCorner from './family.js';
 
 const keyAt = off => { const n = new Date(); return dayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() + off)); };
 
 export default async function dashboard(ui) {
   const t = ui.dash;
   const [lib, learn, quran, { stories }] = await Promise.all([content('library'), content('learn'), content('quran'), content('catalog')]);
-  const titles = new Map(stories.map(s => [s.id, s.title]));
+  const titles = new Map(stories.map(s => [s.id, s.title])), byId = new Map(stories.map(s => [s.id, s]));
   const box = html(`<section class="db"><h2></h2><p class="db__intro"></p><div class="db__tabs" role="tablist"></div><div class="db__body"></div>
     <section class="db-films"><h3></h3><p></p><div class="db-films__row"></div></section></section>`);
   const $ = q => box.querySelector(q);
@@ -40,6 +41,7 @@ export default async function dashboard(ui) {
   function body() {
     const s = readKid(sel), k = kids.list.find(x => x.id === sel), B = $('.db__body');
     B.textContent = ''; B.style.setProperty('--kid', k.color);
+    B.append(familyCorner(ui, k, s, byId));
     const done = new Set(s.completed || []);
     const total = lib.shelves.reduce((a, sh) => a + sh.items.filter(i => i.story).length, 0);
 
