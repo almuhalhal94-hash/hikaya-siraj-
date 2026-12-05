@@ -11,6 +11,7 @@ const [id, n, out] = args;
 const opt = k => { const i = args.indexOf(k); return i > 0 ? args[i + 1] : null; };
 const FPS = +(opt('--fps') || 30), UNTIL = opt('--until') ? +opt('--until') * 1000 : Infinity, SHOTS = args.includes('--shots');
 const SFX = process.env.SFX_LIB; // مجلد مكتبة talal-sound (library)
+const EVERY = +(opt('--every') || 2); // ثوانٍ بين لقطات --shots
 
 // ساعة افتراضية: performance.now وDate وsetTimeout وrequestAnimationFrame، وتُثبَّت حركات CSS وSMIL على الوقت نفسه.
 const CLOCK = () => {
@@ -71,7 +72,7 @@ const CLOCK = () => {
     await p.evaluate(d => window.__advance(d), dt); f++;
     const ms = f * dt;
     if (SHOTS) {
-      if (f % (FPS * 2) === 0) await p.screenshot({ path: path.join(dir, String(Math.round(ms / 1000)).padStart(3, '0') + '.jpg'), type: 'jpeg', quality: 80 });
+      if (f % Math.round(FPS * EVERY) === 0) await p.screenshot({ path: path.join(dir, String(Math.round(ms / 100)).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 80 });
     } else {
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 92 });
       if (!ff.stdin.write(Buffer.from(data, 'base64'))) await new Promise(r => ff.stdin.once('drain', r));
@@ -92,8 +93,11 @@ const CLOCK = () => {
   const inputs = [], filters = [];
   info.audio.forEach((a, i) => {
     const file = a.sfx ? path.join(SFX, a.src) : path.join(__dirname, '..', a.src);
+    // مقطع من ملف أطول (الأنشودة): from وlen بالثواني، مع خفوت في آخره
+    if (a.from != null) inputs.push('-ss', String(a.from), '-t', String(a.len));
     inputs.push('-i', file);
-    filters.push(`[${i + 1}:a]aresample=48000,pan=stereo|c0=c0|c1=c0,volume=${a.gain},adelay=${a.at}|${a.at}[a${i}]`);
+    const fade = a.fade ? `,afade=t=out:st=${(a.len - a.fade).toFixed(2)}:d=${a.fade}` : '';
+    filters.push(`[${i + 1}:a]aresample=48000,pan=stereo|c0=c0|c1=c0,volume=${a.gain}${fade},adelay=${a.at}|${a.at}[a${i}]`);
   });
   let k = info.audio.length;
   info.amb.forEach(m => {

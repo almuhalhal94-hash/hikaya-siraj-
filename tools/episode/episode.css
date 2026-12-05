@@ -91,3 +91,83 @@ body.is-film .ep__brand { opacity: .9; }
 .ep__card.is-swap > * { opacity: 0 !important; transition: opacity .5s; }
 body.ep::after { content: ''; position: fixed; inset: 0; z-index: 20; background: #000; opacity: 0; transition: opacity 1.4s ease; pointer-events: none; }
 body.ep.is-out::after { opacity: 1; }
+
+/* ——— موشن الأطفال ——— */
+.ep__fx { position: absolute; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; }
+.fx-dot, .fx-star { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; animation: fx-fly 1.6s cubic-bezier(.15, .7, .3, 1) both; }
+.fx-dot { border-radius: 50%; background: var(--c); box-shadow: 0 0 14px var(--c); }
+.fx-star { width: 30px; height: 30px; margin: -15px 0 0 -15px; background: var(--c); filter: drop-shadow(0 0 10px var(--c));
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+@keyframes fx-fly { 0% { transform: translate(0, 0) scale(0) rotate(0); opacity: 1; } 18% { opacity: 1; transform: translate(calc(var(--dx) * .45), calc(var(--dy) * .45)) scale(var(--s)) rotate(90deg); }
+  100% { transform: translate(var(--dx), calc(var(--dy) + 90px)) scale(0) rotate(260deg); opacity: 0; } }
+.tws { position: absolute; inset: 0; animation: none !important; }
+.tw { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fff4cf; box-shadow: 0 0 10px #ffd77a; animation: tw 3s ease-in-out infinite; transform: scale(var(--s)); }
+@keyframes tw { 0%, 100% { opacity: .15; transform: scale(calc(var(--s) * .5)); } 50% { opacity: 1; transform: scale(var(--s)); } }
+.hop { display: inline-block; animation: hop .9s cubic-bezier(.34, 1.7, .5, 1) both; }
+@keyframes hop { 0% { opacity: 0; transform: translateY(60px) scale(.3); } 100% { opacity: 1; transform: none; } }
+.ep__card--open h1 .hop { animation-play-state: paused; }
+.ep__card--open.is-lit h1 .hop { animation-play-state: running; }
+.op__lamp, .end__lamp { animation: bob 3.2s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-14px) rotate(2deg); } }
+.pz__opt { animation: none; }
+.ep__card--pause.is-on .pz__opt { animation: opt-pop .7s cubic-bezier(.34, 1.8, .5, 1) both; }
+.ep__card--pause.is-on .pz__opt:nth-child(1) { animation-delay: 1.1s; } .ep__card--pause.is-on .pz__opt:nth-child(2) { animation-delay: 1.35s; }
+@keyframes opt-pop { 0% { opacity: 0; transform: scale(.2) rotate(-6deg); } 100% { opacity: 1; transform: none; } }
+.is-answer .pz__opt.is-right { animation: win 1s cubic-bezier(.34, 1.8, .5, 1) both !important; }
+@keyframes win { 0% { transform: scale(1); } 40% { transform: scale(1.28) rotate(-3deg); } 100% { transform: scale(1.12); } }
+.is-count .pz__count { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.08); } }
+.ep__card--lesson h2 { animation: glow-in 1.4s ease both; }
+@keyframes glow-in { from { text-shadow: 0 0 0 transparent; } to { text-shadow: 0 0 40px rgba(255, 215, 122, .55); } }
+.hop { margin: 0 .13em; }
+.ep__card.is-on > .pz__count, .ep__card.is-on > .pz__hint { animation: none; }
+.is-count .pz__count { animation: pulse 1s ease-in-out infinite; }
+
+/* ——— مقدمة الأنشودة وخاتمتها (على نسق «في رمضان أنت الرابح») ——— */
+@font-face { font-family: 'Aref Ruqaa'; font-weight: 700; src: url(fonts/ArefRuqaa-Bold.ttf) format('truetype'); }
+.ep__card--rm { padding: 0; background: #10050e; display: block; }
+.ep__card--rm.is-on > * { animation: none; }
+.rm { position: absolute; inset: 0; overflow: hidden; }
+.rm-sky { position: absolute; inset: 0; background: linear-gradient(#10050e 0%, #281020 28%, #3e1b2c 52%, #602d30 74%, #6a312e 86%, #2a1214 100%); }
+.rm-glow { position: absolute; left: 50%; top: 78%; width: 1700px; height: 700px; margin-left: -850px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 170, 100, .35), transparent); }
+.rm-stars i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #fff1d6; animation: tw 3s ease-in-out infinite; }
+.rm-moon { position: absolute; right: 300px; top: 170px; width: 120px; height: 120px; border-radius: 50%; box-shadow: -26px 14px 0 0 #f6d68a; transform: rotate(-20deg) scale(.6); opacity: .35; filter: drop-shadow(0 0 30px rgba(255, 215, 122, .8)); transition: transform 2.4s var(--ease-out, ease), opacity 2s; }
+.rm.is-moon .rm-moon { transform: rotate(-20deg) scale(1.05); opacity: 1; }
+.rm-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rm-lan { animation: swing 3s ease-in-out infinite alternate; }
+@keyframes swing { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+.rm-lan__glass { animation: langlow 2.2s ease-in-out infinite alternate; }
+@keyframes langlow { from { opacity: .55; } to { opacity: 1; filter: drop-shadow(0 0 8px #ffd77a); } }
+.rm-win { opacity: .25; }
+.rm.is-mosque .rm-win { animation: winlit .8s ease forwards; }
+@keyframes winlit { to { opacity: 1; filter: drop-shadow(0 0 12px #ffcf6e); } }
+.rm-treewrap { display: none; }
+.rm.is-tree0 .rm-treewrap { display: inline; }
+.rm-tree { transform-box: fill-box; transform-origin: 50% 100%; transform: scale(.25); transition: transform 2s cubic-bezier(.34, 1.5, .5, 1); }
+.rm.is-tree .rm-tree { transform: scale(1); }
+.rm-fruit { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.rm.is-fruit .rm-fruit { animation: fruit .7s cubic-bezier(.34, 1.9, .5, 1) forwards; }
+@keyframes fruit { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 10px #ffcf6e); } }
+.rm-drop { opacity: 0; transform: translate(940px, 560px); }
+.rm.is-drop .rm-drop { animation: drop 1.1s ease-in forwards; }
+@keyframes drop { 0% { opacity: 1; transform: translate(470px, 380px); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(470px, 640px); } }
+.rm-lamp { position: absolute; left: 50%; top: 430px; width: 120px; margin-left: -60px; --sj-glow: #5a6478; --sj-core: #8a93a6; transform: translateY(700px); transition: transform 1.6s cubic-bezier(.34, 1.4, .5, 1), filter 1.5s, width 1.2s, margin 1.2s, top 1.2s; }
+.rm-lamp svg { width: 100%; display: block; animation: bob 3.2s ease-in-out infinite; }
+.rm.is-lamp .rm-lamp { transform: none; }
+.rm.is-lit .rm-lamp { --sj-glow: #ffd77a; --sj-core: #fff4cf; filter: drop-shadow(0 0 30px rgba(255, 215, 122, .95)) drop-shadow(0 0 80px rgba(255, 180, 90, .6)); }
+.rm.is-big .rm-lamp { width: 170px; margin-left: -85px; top: 380px; }
+.ep__card--outro .rm-lamp { left: 470px; top: 190px; width: 110px; margin-left: -55px; }
+.rm-lyric { position: absolute; left: 0; right: 0; top: 120px; margin: 0; text-align: center; font-size: 68px; font-weight: 800; color: #fff4dc; text-shadow: 0 4px 18px rgba(0, 0, 0, .6); transition: opacity .35s; }
+.rm-lyric span { display: inline-block; animation: lyr .45s ease both; }
+.rm-lyric span.now { color: #f3c86a; text-shadow: 0 0 24px rgba(243, 200, 106, .6); }
+@keyframes lyr { from { opacity: 0; transform: translateY(18px); filter: blur(4px); } }
+.rm-lyric.is-out { opacity: 0; }
+.rm-box { position: absolute; left: 0; right: 0; top: 50%; width: 980px; margin: -170px auto 0; padding: 34px 40px 40px; box-sizing: border-box; text-align: center; border-radius: 26px; background: linear-gradient(#2b1410, #1a0b09); border: 3px solid #c9944e; box-shadow: 0 0 0 10px rgba(201, 148, 78, .12), 0 0 70px rgba(255, 180, 90, .3); opacity: 0; transform: scale(.85); transition: opacity .7s, transform .9s cubic-bezier(.34, 1.5, .5, 1); }
+.rm.is-box .rm-box { opacity: 1; transform: none; }
+.rm-box h1 { margin: 0; font-family: 'Aref Ruqaa', serif; font-size: 120px; line-height: 1.3; color: #f0c674; text-shadow: none; }
+.rm-box i { display: block; width: 380px; height: 2px; margin: 10px auto 22px; background: linear-gradient(90deg, transparent, #c9944e, transparent); }
+.rm-box p { margin: 0; font-size: 46px; font-weight: 800; color: #f3e6d0; }
+.ep__card--outro .end__qr { position: absolute; z-index: 2; left: 0; right: 0; bottom: 120px; margin: 0 auto; width: 1080px; box-sizing: border-box; opacity: 0; transform: translateY(40px); transition: opacity .8s, transform 1s cubic-bezier(.34, 1.4, .5, 1); background: rgba(26, 11, 9, .86); border: 2px solid #c9944e; }
+.ep__card--outro.is-qr .end__qr { opacity: 1; transform: none; }
+.end__qr p { max-width: 700px; }
+.end__qr p b { display: block; white-space: nowrap; color: #f0c674; font-size: 52px; margin-bottom: 8px; }

@@ -6,6 +6,7 @@
 import { Stage } from '../../js/film/engine.js';
 import { createWitness } from '../../js/film/witness.js';
 import { SIRAJ_SVG } from '../../js/siraj.js';
+import { ramadanScene, lyrics } from './ramadan.js';
 
 const q = new URLSearchParams(location.search);
 const ID = q.get('id') || 'ghar-thawr', N = +(q.get('n') || 1);
@@ -59,6 +60,7 @@ function renderText(p, text, times, endMs = 0) {
 
 async function main() {
   const [stories, scenes, voice, ui] = await Promise.all(['stories', 'scenes', 'voice', 'ui'].map(J));
+  const NS = await fetch('nasheed/ramadan.json').then(r => r.json()); // أنشودة المقدمة والخاتمة
   const story = stories.stories.find(s => s.id === ID), dir = scenes[ID] || scenes.stories?.[ID], v = voice[ID];
   const t = ui.episode;
   const clips = [...v.scenes, v.choice, v.lesson];
@@ -80,6 +82,29 @@ async function main() {
   };
   const hideCard = async () => { card.classList.remove('is-on'); await sleep(800); card.hidden = true; };
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  // ——— موشن الأطفال: انفجار نور، نجوم تلمع، كلمات تقفز (كلها حركات CSS تُثبَّت على الوقت الافتراضي) ———
+  const fxLayer = document.querySelector('.ep__fx');
+  const COLORS = ['#ffd77a', '#fff4cf', '#5fd6c8', '#ff9fb8', '#b9a2ff', '#7ec8ff'];
+  const burst = (el, { n = 34, power = 1, star = true } = {}) => {
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, d = (180 + Math.random() * 320) * power;
+      const sp = document.createElement('i');
+      sp.className = star && i % 3 === 0 ? 'fx-star' : 'fx-dot';
+      sp.style.cssText = `left:${cx}px;top:${cy}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--c:${COLORS[i % COLORS.length]};--s:${0.6 + Math.random() * 1.1};animation-delay:${Math.random() * 120}ms`;
+      fxLayer.append(sp);
+      setTimeout(() => sp.remove(), 1900);
+    }
+  };
+  const twinkles = (n = 60) => Array.from({ length: n }, () =>
+    `<i class="tw" style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;--s:${0.5 + Math.random() * 1.3};animation-delay:-${(Math.random() * 3).toFixed(2)}s;animation-duration:${(2 + Math.random() * 2.5).toFixed(2)}s"></i>`).join('');
+  const hop = s => esc(s).split(' ').map((w, i) => `<span class="hop" style="animation-delay:${0.15 + i * 0.12}s">${w}</span>`).join(' ');
+  const S = {
+    lamp: 'openverse/magic/magic-sound-1-wav-841f02.mp3', swoosh: 'openverse/swoosh/space-swoosh-brighter-7941e0.mp3',
+    cut: 'earshot/whoosh_fast_crisp.ogg', pop: 'earshot/pro_pop_in_round.ogg', pop2: 'earshot/pro_pop_bloop.ogg',
+    win: 'openverse/sparkle/sparkling-star-04-wav-a56694.mp3', twinkle: 'openverse/sparkle/sparkling-star-05-wav-04c3cf.mp3',
+    swell: 'earshot/reverse_swell_breath.ogg', riser: 'earshot/riser_air.ogg'
+  };
 
   // الشاهد يتكلم مع الصوت (ويصمت أثناء تلاوة الشيخ)
   let speaking = null;
@@ -104,27 +129,48 @@ async function main() {
   T0.t = now();
 
   // ——— ١) الافتتاحية: سِراج يضيء ———
+  // الأنشودة: مقطع من الملف الأصلي يوضع على الشريط كما هو، والمشهد يتبع كلماتها
+  const nasheed = async (part, beats) => {
+    const t0 = now(), len = part.to - part.from;
+    window.__audio.push({ src: NS.audio, at: at(), gain: 1, from: part.from, len, fade: 0.6 });
+    const schedule = (sec, f) => setTimeout(f, Math.max(0, t0 + sec * 1000 - now()));
+    const rm = card.querySelector('.rm');
+    lyrics(rm.querySelector('.rm-lyric'), part, schedule);
+    for (const [sec, f] of beats) schedule(sec, () => f(rm));
+    await sleep(len * 1000);
+  };
+  const box = (rm, on) => { rm.querySelector('.rm-box h1').textContent = NS.title; rm.querySelector('.rm-box p').textContent = NS.subtitle; rm.classList.toggle('is-box', on); };
+
   document.body.classList.add('is-open');
-  await showCard('ep__card--open', `<div class="op__halo"></div><div class="op__lamp">${SIRAJ_SVG}</div>
-    <h1>${esc(t.brand)}</h1><p>${esc(t.tagline)}</p>`);
-  await sleep(900); sfx('earshot/pro_shimmer_m2.ogg', 0.5); card.classList.add('is-lit');
-  await sleep(5600);
+  await showCard('ep__card--rm', ramadanScene());
+  await nasheed(NS.intro, [
+    [0.1, rm => box(rm, true)],
+    [3.3, rm => box(rm, false)],
+    [3.65, rm => rm.classList.add('is-lamp')],
+    [4.45, rm => { rm.classList.add('is-lit'); burst(rm.querySelector('.rm-lamp'), { n: 44, power: 1.3 }); }],
+    [7.85, rm => rm.classList.add('is-moon')],
+    [10.55, rm => rm.classList.add('is-mosque')],
+    [13.3, rm => burst(rm.querySelector('.rm-mosque'), { n: 30, power: 1 })],
+    [16.5, rm => rm.classList.add('is-big')],
+    [17.4, rm => burst(rm.querySelector('.rm-lamp'), { n: 60, power: 1.6 })],
+  ]);
 
   // ——— ٢) عنوان الحلقة على أول مشهد ———
   window.__amb.push({ kind: 'wind', from: at(), to: null });
   await stage.show(dir.scenes[0]);
   document.body.classList.remove('is-open'); document.body.classList.add('is-film');
-  await showCard('ep__card--title', `<small>${esc(fill(t.ep, { n: AR(N) }))}</small><h1>${esc(story.title)}</h1>
+  sfx(S.swoosh, 0.4);
+  await showCard('ep__card--title', `<small>${esc(fill(t.ep, { n: AR(N) }))}</small><h1>${hop(story.title)}</h1>
     <p>${esc(fill(t.told_by, { w: story.witness }))}</p>`);
-  sfx('earshot/reverse_swell_breath.ogg', 0.35);
-  await sleep(1400); wit?.show(true);
+  await sleep(700); burst(card.querySelector('h1'), { n: 28, power: 1.1 });
+  await sleep(700); wit?.show(true); sfx(S.pop2, 0.35);
   await sleep(3200);
   await hideCard();
 
   // ——— ٣) المشاهد ———
   const scene = async n => {
     const spec = dir.scenes[n];
-    if (n) await stage.show(spec);
+    if (n) { if (spec.set !== dir.scenes[n - 1].set) sfx(S.cut, 0.3); await stage.show(spec); }
     wit?.setMood(spec.mood);
     await sleep(n ? 700 : 300);
     const clip = v.scenes[n];
@@ -151,14 +197,17 @@ async function main() {
       <div class="pz__opts">${c.options.map(o => `<div class="pz__opt${o.correct ? ' is-right' : ''}">${esc(o.text)}</div>`).join('')}</div>
       <div class="pz__count"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle class="pz__ring" cx="50" cy="50" r="44"/></svg><b></b></div>
       <p class="pz__hint">${esc(t.pause_hint)}</p>`);
-    sfx('earshot/reverse_swell_breath.ogg', 0.3);
-    await sleep(700);
+    sfx(S.swell, 0.3);
+    await sleep(1100); sfx(S.pop, 0.4);
+    await sleep(250); sfx(S.pop, 0.4);
+    await sleep(300);
     await say(v.choice);
     card.classList.add('is-count');
     const b = card.querySelector('.pz__count b');
-    for (let s = 12; s > 0; s--) { b.textContent = AR(s); await sleep(1000); }
+    for (let s = 12; s > 0; s--) { b.textContent = AR(s); if (s === 3) sfx(S.riser, 0.22); await sleep(1000); }
     card.classList.remove('is-count'); card.classList.add('is-answer');
-    sfx('openverse/sparkle/sparkling-star-01-wav-e464d1.mp3', 0.45);
+    sfx(S.win, 0.5); burst(card.querySelector('.is-right'), { n: 60, power: 1.6 });
+    await sleep(500); burst(card.querySelector('.is-right'), { n: 30, power: 0.9 });
     stage.setState(dir.choice?.state || {}); stage.flash(); wit?.setMood('happy');
     await sleep(3800);
     await hideCard();
@@ -167,30 +216,40 @@ async function main() {
   // ——— ٥) درس اليوم ———
   wit?.setMood('happy');
   await showCard('ep__card--lesson', `<small>${esc(t.lesson)}</small><h2 class="film__text"></h2>`);
-  sfx('earshot/pro_shimmer_m1.ogg', 0.35);
+  sfx(S.swoosh, 0.35);
   await sleep(600);
   renderText(card.querySelector('h2'), story.lesson, v.lesson.words, v.lesson.ms);
   await say(v.lesson);
+  burst(card.querySelector('h2'), { n: 36, power: 1.2 }); sfx(S.twinkle, 0.3);
   await sleep(2600);
 
   // ——— ٦) مهمة اليوم ———
+  sfx(S.pop2, 0.3);
   await showCard('ep__card--mission', `<small>${esc(t.mission)}</small><h2>${esc(t.mission_text)}</h2>`);
   await sleep(6500);
 
   // ——— ٧) المصادر (بلا نص الحديث المقتبس) ———
   const src = story.sources.map(s => `<li>${esc(s.replace(/:?\s*«[^»]*»/g, '').trim())}</li>`).join('');
+  sfx(S.pop2, 0.25);
   await showCard('ep__card--src', `<small>${esc(t.sources)}</small><ul>${src}</ul>`);
   await sleep(6000);
 
-  // ——— ٨) الخاتمة ———
+  // ——— ٨) الخاتمة على الأنشودة: قطرة ← شجرة ← ثمرة، ثم رمز الجوال وصندوق العنوان ———
   wit?.show(false);
-  await showCard('ep__card--end', `<div class="end__lamp">${SIRAJ_SVG}</div><h2>${esc(t.next)}</h2>
-    <div class="end__qr"><img src="qr-${ID}.png" alt=""><p>${esc(t.phone)}</p></div>`);
-  card.classList.add('is-lit');
-  sfx('earshot/pro_shimmer_m0.ogg', 0.35);
-  await sleep(7000);
+  await showCard('ep__card--rm ep__card--outro', ramadanScene() + `<div class="end__qr"><img src="qr-${ID}.png" alt=""><p><b>${esc(t.next)}</b>${esc(t.phone)}</p></div>`);
+  const rm0 = card.querySelector('.rm'); rm0.classList.add('is-lamp', 'is-lit', 'is-moon', 'is-mosque', 'is-tree0');
+  await nasheed(NS.outro, [
+    [47.5 - 44.3, rm => rm.classList.add('is-drop')],
+    [48.55 - 44.3, rm => rm.classList.add('is-tree')],
+    [50.7 - 44.3, rm => rm.classList.add('is-fruit')],
+    [52.0 - 44.3, rm => burst(rm.querySelector('.rm-crown'), { n: 50, power: 1.3 })],
+    [53.0 - 44.3, () => card.classList.add('is-qr')],
+    [56.0 - 44.3, rm => burst(rm.querySelector('.rm-lamp'), { n: 50, power: 1.4 })],
+    [57.2 - 44.3, rm => { card.classList.remove('is-qr'); box(rm, true); }],
+    [59.0 - 44.3, () => document.body.classList.add('is-out')],
+  ]);
   document.body.classList.add('is-out');
-  await sleep(1500);
+  await sleep(300);
   window.__dur = at();
   window.__done = true;
 }
