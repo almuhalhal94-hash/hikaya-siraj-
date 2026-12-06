@@ -155,6 +155,7 @@ async function main() {
         n++;
       }
     }
+    for (let j = toks.length - 1; j > 0; j--) if (/^[؟!.،:]+$/.test(toks[j].w)) { toks[j - 1].w += toks[j].w; toks.splice(j, 1); } // علامة منفصلة تلحق كلمتها
     let last = 0; toks.forEach(k => { if (k.t == null) k.t = last + 260; last = k.t; });
     const ph = []; let cur = [];
     toks.forEach(k => {
@@ -196,6 +197,26 @@ async function main() {
 
   document.body.classList.add('is-open');
   if (SERIES) {
+    // ——— الهوك (أول ٣–٥ ثوانٍ قبل المقدمة): سؤال الحكاية بصوت الشاهد وبخط ضخم فوق مشهدها ———
+    // يُؤخذ من آخر سؤال في المشهد الأول (مثل: «هل تعرفون لماذا سُمّي الصدّيق؟»)، وإلا فسؤال وقفة العائلة نصًّا بلا صوت.
+    {
+      const c1 = v.scenes[0], words = story.scenes[0].text.split(/\s+/).filter(Boolean);
+      let i = words.length - 1;
+      if (/؟$/.test(words[i])) { while (i > 0 && !/[.!،]$/.test(words[i - 1])) i--; } else i = -1;
+      const t0 = i >= 0 ? c1.words[i] : null;
+      await stage.show(dir.scenes[Math.min(1, dir.scenes.length - 1)]);
+      bed(0.3); sfx(S.lamp, 0.55); stage.flash();
+      kt.classList.add('is-hook');
+      if (t0 != null) {
+        const from = Math.max(0, t0 - 120);
+        window.__audio.push({ src: c1.src, at: at() + 250, gain: 1, from: from / 1000, len: (c1.ms - from) / 1000 + 0.15 });
+        setTimeout(() => kinetic(words.slice(i).join(' '), c1.words.slice(i).map(x => x == null ? null : x - from), c1.ms - from - 300), 250);
+        await sleep(250 + c1.ms - from + 1500);
+      } else {
+        kinetic(story.choice.question, null, 2600); await sleep(3600);
+      }
+      kt.classList.remove('is-hook'); sfx(S.cut, 0.4);
+    }
     // افتتاحية السلسلة (نحو ١١ ثانية): صندوق العنوان ← سِراج يصعد ويضيء ← الهلال والمسجد ← اسم السلسلة
     const sb = (rm, h, p, on) => { rm.querySelector('.rm-box h1').textContent = h; rm.querySelector('.rm-box p').textContent = p; rm.classList.toggle('is-box', on); };
     bed(1); await showCard('ep__card--rm', ramadanScene({ plain: true }));

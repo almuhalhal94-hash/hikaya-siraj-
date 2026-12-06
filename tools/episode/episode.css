@@ -191,3 +191,7 @@ body.ep.is-out::after { opacity: 1; }
 .kt__p.is-bang .kt__w:last-child { animation-name: kt-in, kt-now, kt-shake; animation-duration: .5s, 1.1s, .5s; animation-delay: var(--d), var(--d), calc(var(--d) + .35s); }
 @keyframes kt-shake { 25% { transform: rotate(-5deg) scale(1.15); } 60% { transform: rotate(4deg) scale(1.1); } }
 .kt__p.is-ay { font-size: 84px; color: #fff; }
+/* الهوك: السؤال ضخم في وسط الشاشة */
+.ep__kt.is-hook { top: 200px; }
+.ep__kt.is-hook .kt__p { font-size: 132px; line-height: 1.45; }
+.ep__kt.is-hook .kt__p.is-q { font-size: 132px; }
