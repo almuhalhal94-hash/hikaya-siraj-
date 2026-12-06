@@ -41,8 +41,8 @@ const tree = `<g class="rm-tree"><path d="M0 0q-6-120 4-230" stroke="#4a2a18" st
   ${[[-60, -310], [40, -350], [90, -260], [-110, -240], [10, -250], [-20, -400], [70, -400], [-130, -300]].map(([x, y], i) =>
     `<circle class="rm-fruit" style="animation-delay:${i * 0.12}s" cx="${x}" cy="${y}" r="16" fill="#ffb340"/>`).join('')}</g>`;
 
-export function ramadanScene() {
-  return `<div class="rm">
+export function ramadanScene({ plain = false } = {}) {
+  return `<div class="rm${plain ? ' rm--plain' : ''}">
     <div class="rm-sky"></div><div class="rm-glow"></div>
     <div class="rm-stars">${Array.from({ length: 90 }, () => `<i style="left:${Math.random() * 100}%;top:${Math.random() * 62}%;--s:${0.4 + Math.random()};animation-delay:-${(Math.random() * 4).toFixed(2)}s;animation-duration:${(2 + Math.random() * 3).toFixed(2)}s"></i>`).join('')}</div>
     <div class="rm-moon"></div>

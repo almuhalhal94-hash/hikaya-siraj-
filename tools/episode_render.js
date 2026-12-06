@@ -53,7 +53,7 @@ const CLOCK = () => {
   await ctx.addInitScript(CLOCK);
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
-  await p.goto(`http://localhost:8765/tools/episode/episode.html?id=${id}&n=${n}`);
+  await p.goto(`http://localhost:8765/tools/episode/episode.html?id=${id}&n=${n}${opt('--series') ? '&series=' + opt('--series') : ''}`);
   // الانتظار من جهة node: الصفحة ساعتها موقوفة فلا يصلح waitForFunction
   for (let i = 0; i < 200 && !(await p.evaluate(() => window.__ready || !!window.__error)); i++) await new Promise(r => setTimeout(r, 300));
   if (await p.evaluate(() => window.__error)) throw new Error(await p.evaluate(() => window.__error));

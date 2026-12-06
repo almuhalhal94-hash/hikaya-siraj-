@@ -10,6 +10,7 @@ import { ramadanScene, lyrics } from './ramadan.js';
 
 const q = new URLSearchParams(location.search);
 const ID = q.get('id') || 'ghar-thawr', N = +(q.get('n') || 1);
+const SERIES = q.get('series'); // سلسلة (مثل sahaba): مقدمة وخاتمة بالمؤثرات فقط، بلا أنشودة
 const ROOT = '../../';
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -59,10 +60,13 @@ function renderText(p, text, times, endMs = 0) {
 }
 
 async function main() {
-  const [stories, scenes, voice, ui] = await Promise.all(['stories', 'scenes', 'voice', 'ui'].map(J));
-  const NS = await fetch('nasheed/ramadan.json').then(r => r.json()); // أنشودة المقدمة والخاتمة
+  const [stories, scenes, voice, ui, lib] = await Promise.all(['stories', 'scenes', 'voice', 'ui', 'library'].map(J));
+  const NS = SERIES ? null : await fetch('nasheed/ramadan.json').then(r => r.json()); // أنشودة المقدمة والخاتمة
   const story = stories.stories.find(s => s.id === ID), dir = scenes[ID] || scenes.stories?.[ID], v = voice[ID];
   const t = ui.episode;
+  // اسم صاحب الحكاية من خطة المكتبة (مثل: أبو بكر الصدّيق)
+  const who = lib.shelves.flatMap(sh => sh.lessons || sh.items || []).find(l => l.story === ID)?.name || '';
+  const seriesName = SERIES ? t.series[SERIES] : '';
   const clips = [...v.scenes, v.choice, v.lesson];
   const envs = new Map(await Promise.all(clips.map(async c => [c.src, await envelope(c.src)])));
 
@@ -142,25 +146,42 @@ async function main() {
   const box = (rm, on) => { rm.querySelector('.rm-box h1').textContent = NS.title; rm.querySelector('.rm-box p').textContent = NS.subtitle; rm.classList.toggle('is-box', on); };
 
   document.body.classList.add('is-open');
-  await showCard('ep__card--rm', ramadanScene());
-  await nasheed(NS.intro, [
-    [0.1, rm => box(rm, true)],
-    [3.3, rm => box(rm, false)],
-    [3.65, rm => rm.classList.add('is-lamp')],
-    [4.45, rm => { rm.classList.add('is-lit'); burst(rm.querySelector('.rm-lamp'), { n: 44, power: 1.3 }); }],
-    [7.85, rm => rm.classList.add('is-moon')],
-    [10.55, rm => rm.classList.add('is-mosque')],
-    [13.3, rm => burst(rm.querySelector('.rm-mosque'), { n: 30, power: 1 })],
-    [16.5, rm => rm.classList.add('is-big')],
-    [17.4, rm => burst(rm.querySelector('.rm-lamp'), { n: 60, power: 1.6 })],
-  ]);
+  if (SERIES) {
+    // افتتاحية السلسلة (نحو ١١ ثانية): صندوق العنوان ← سِراج يصعد ويضيء ← الهلال والمسجد ← اسم السلسلة
+    const sb = (rm, h, p, on) => { rm.querySelector('.rm-box h1').textContent = h; rm.querySelector('.rm-box p').textContent = p; rm.classList.toggle('is-box', on); };
+    await showCard('ep__card--rm', ramadanScene({ plain: true }));
+    const rm = card.querySelector('.rm');
+    sfx(S.swell, 0.35); sb(rm, t.brand, seriesName, true);
+    await sleep(2600); sfx(S.cut, 0.3); sb(rm, t.brand, seriesName, false);
+    await sleep(400); rm.classList.add('is-lamp'); sfx(S.swoosh, 0.4);
+    await sleep(900); rm.classList.add('is-lit'); sfx(S.lamp, 0.55); burst(rm.querySelector('.rm-lamp'), { n: 44, power: 1.3 });
+    await sleep(1400); rm.classList.add('is-moon'); sfx(S.twinkle, 0.3);
+    await sleep(1300); rm.classList.add('is-mosque'); sfx(S.pop2, 0.3); burst(rm.querySelector('.rm-mosque'), { n: 30 });
+    await sleep(900); const ly = rm.querySelector('.rm-lyric'); ly.innerHTML = hop(seriesName + ' · ' + t.series_tag); sfx(S.pop, 0.35);
+    await sleep(2000); rm.classList.add('is-big'); sfx(S.win, 0.45);
+    await sleep(500); burst(rm.querySelector('.rm-lamp'), { n: 60, power: 1.6 });
+    await sleep(1100);
+  } else {
+    await showCard('ep__card--rm', ramadanScene());
+    await nasheed(NS.intro, [
+      [0.1, rm => box(rm, true)],
+      [3.3, rm => box(rm, false)],
+      [3.65, rm => rm.classList.add('is-lamp')],
+      [4.45, rm => { rm.classList.add('is-lit'); burst(rm.querySelector('.rm-lamp'), { n: 44, power: 1.3 }); }],
+      [7.85, rm => rm.classList.add('is-moon')],
+      [10.55, rm => rm.classList.add('is-mosque')],
+      [13.3, rm => burst(rm.querySelector('.rm-mosque'), { n: 30, power: 1 })],
+      [16.5, rm => rm.classList.add('is-big')],
+      [17.4, rm => burst(rm.querySelector('.rm-lamp'), { n: 60, power: 1.6 })],
+    ]);
+  }
 
   // ——— ٢) عنوان الحلقة على أول مشهد ———
   window.__amb.push({ kind: 'wind', from: at(), to: null });
   await stage.show(dir.scenes[0]);
   document.body.classList.remove('is-open'); document.body.classList.add('is-film');
   sfx(S.swoosh, 0.4);
-  await showCard('ep__card--title', `<small>${esc(fill(t.ep, { n: AR(N) }))}</small><h1>${hop(story.title)}</h1>
+  await showCard('ep__card--title', `<small>${esc((seriesName ? seriesName + ' · ' : '') + fill(t.ep, { n: AR(N) }))}</small>${who && SERIES ? `<h3>${esc(who)}</h3>` : ''}<h1>${hop(story.title)}</h1>
     <p>${esc(fill(t.told_by, { w: story.witness }))}</p>`);
   await sleep(700); burst(card.querySelector('h1'), { n: 28, power: 1.1 });
   await sleep(700); wit?.show(true); sfx(S.pop2, 0.35);
@@ -236,18 +257,33 @@ async function main() {
 
   // ——— ٨) الخاتمة على الأنشودة: قطرة ← شجرة ← ثمرة، ثم رمز الجوال وصندوق العنوان ———
   wit?.show(false);
-  await showCard('ep__card--rm ep__card--outro', ramadanScene() + `<div class="end__qr"><img src="qr-${ID}.png" alt=""><p><b>${esc(t.next)}</b>${esc(t.phone)}</p></div>`);
-  const rm0 = card.querySelector('.rm'); rm0.classList.add('is-lamp', 'is-lit', 'is-moon', 'is-mosque', 'is-tree0');
-  await nasheed(NS.outro, [
-    [47.5 - 44.3, rm => rm.classList.add('is-drop')],
-    [48.55 - 44.3, rm => rm.classList.add('is-tree')],
-    [50.7 - 44.3, rm => rm.classList.add('is-fruit')],
-    [52.0 - 44.3, rm => burst(rm.querySelector('.rm-crown'), { n: 50, power: 1.3 })],
-    [53.0 - 44.3, () => card.classList.add('is-qr')],
-    [56.0 - 44.3, rm => burst(rm.querySelector('.rm-lamp'), { n: 50, power: 1.4 })],
-    [57.2 - 44.3, rm => { card.classList.remove('is-qr'); box(rm, true); }],
-    [59.0 - 44.3, () => document.body.classList.add('is-out')],
-  ]);
+  if (SERIES) {
+    // خاتمة السلسلة (نحو ١٣ ثانية): قطرة ← شجرة ← ثمرة ← رمز الجوال ← صندوق العنوان
+    await showCard('ep__card--rm ep__card--outro', ramadanScene({ plain: true }) + `<div class="end__qr"><img src="qr-${ID}.png" alt=""><p><b>${esc(t.next)}</b>${esc(t.phone)}</p></div>`);
+    const rm = card.querySelector('.rm'); rm.classList.add('is-lamp', 'is-lit', 'is-moon', 'is-mosque', 'is-tree0');
+    await sleep(1200); rm.classList.add('is-drop'); sfx(S.pop2, 0.35);
+    await sleep(1050); rm.classList.add('is-tree'); sfx(S.swell, 0.3);
+    await sleep(2100); rm.classList.add('is-fruit'); sfx(S.twinkle, 0.35);
+    await sleep(1300); burst(rm.querySelector('.rm-crown'), { n: 50, power: 1.3 }); sfx(S.win, 0.4);
+    await sleep(1000); card.classList.add('is-qr'); sfx(S.swoosh, 0.35);
+    await sleep(4200); card.classList.remove('is-qr');
+    rm.querySelector('.rm-box h1').textContent = t.brand; rm.querySelector('.rm-box p').textContent = seriesName; rm.classList.add('is-box'); sfx(S.lamp, 0.4);
+    burst(rm.querySelector('.rm-lamp'), { n: 50, power: 1.4 });
+    await sleep(1800);
+  } else {
+    await showCard('ep__card--rm ep__card--outro', ramadanScene() + `<div class="end__qr"><img src="qr-${ID}.png" alt=""><p><b>${esc(t.next)}</b>${esc(t.phone)}</p></div>`);
+    const rm0 = card.querySelector('.rm'); rm0.classList.add('is-lamp', 'is-lit', 'is-moon', 'is-mosque', 'is-tree0');
+    await nasheed(NS.outro, [
+      [47.5 - 44.3, rm => rm.classList.add('is-drop')],
+      [48.55 - 44.3, rm => rm.classList.add('is-tree')],
+      [50.7 - 44.3, rm => rm.classList.add('is-fruit')],
+      [52.0 - 44.3, rm => burst(rm.querySelector('.rm-crown'), { n: 50, power: 1.3 })],
+      [53.0 - 44.3, () => card.classList.add('is-qr')],
+      [56.0 - 44.3, rm => burst(rm.querySelector('.rm-lamp'), { n: 50, power: 1.4 })],
+      [57.2 - 44.3, rm => { card.classList.remove('is-qr'); box(rm, true); }],
+      [59.0 - 44.3, () => document.body.classList.add('is-out')],
+    ]);
+  }
   document.body.classList.add('is-out');
   await sleep(300);
   window.__dur = at();

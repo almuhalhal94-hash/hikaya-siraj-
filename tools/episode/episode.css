@@ -171,3 +171,7 @@ body.ep.is-out::after { opacity: 1; }
 .ep__card--outro.is-qr .end__qr { opacity: 1; transform: none; }
 .end__qr p { max-width: 700px; }
 .end__qr p b { display: block; white-space: nowrap; color: #f0c674; font-size: 52px; margin-bottom: 8px; }
+/* السلسلة: بلا حبال فوانيس رمضان، واسم الصحابي فوق عنوان الحكاية */
+.rm--plain .rm-g1, .rm--plain .rm-g2 { display: none; }
+.rm--plain .rm-lyric { font-size: 62px; }
+.ep__card--title h3 { margin: 0 0 6px; font-size: 64px; font-weight: 800; color: #f0c674; }
