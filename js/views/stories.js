@@ -126,6 +126,11 @@ function renderText(p, text, times, endMs = 0) {
 function player(el, { ui, lines, go }, story, dir, voice) {
   const t = ui.stories;
   const total = story.scenes.length;
+  // فُتحت من لعبة الترتيب («اسمع الحكاية أولًا»)؟ الإغلاق والنهاية يعيدان الطفل إلى اللعبة نفسها.
+  let back = null;
+  try { back = JSON.parse(sessionStorage.getItem('hikaya-siraj:back') || 'null'); } catch { /* بلا تخزين */ }
+  if (back?.story !== story.id) back = null;
+  const exitTo = back ? back.hash : '#/stories';
   const specOf = n => dir.scenes?.[n] || FALLBACK;
   document.body.classList.add('in-film');
 
@@ -313,7 +318,8 @@ function player(el, { ui, lines, go }, story, dir, voice) {
     busy = true;
     const first = !store.state.completed.includes(story.id);
     store.set({
-      lastStory: story.title, storyDay: dayKey(),
+      lastStory: story.title, storyDay: dayKey(), lastStoryId: story.id,
+      readLog: [...(store.state.readLog || []).slice(-199), [dayKey(), story.id]],
       completed: first ? [...store.state.completed, story.id] : store.state.completed,
       stars: store.state.stars + (first ? t.stars_n : 0)
     });
@@ -331,12 +337,13 @@ function player(el, { ui, lines, go }, story, dir, voice) {
     card.querySelector('.lesson small').textContent = t.lesson_label;
     card.querySelector('.lesson p').textContent = story.lesson;
     card.querySelector('summary').textContent = t.sources_label;
-    card.querySelector('details').open = true;
+    card.querySelector('details').open = !back; // العائد إلى اللعبة يرى زرّ العودة مباشرة
     story.sources.forEach(src => { const li = document.createElement('li'); li.textContent = src; card.querySelector('ul').append(li); });
     const again = card.querySelector('[data-act="again"]'), more = card.querySelector('[data-act="more"]');
     again.textContent = t.again; more.textContent = t.more;
     again.addEventListener('click', () => { sfx.tap(); closeOverlay(); witness?.show(true); choiceDone = !story.choice; goto(0); });
-    more.addEventListener('click', () => { sfx.tap(); go('#/stories'); });
+    if (back) more.textContent = back.label;
+    more.addEventListener('click', () => { sfx.tap(); go(exitTo, back ? more : undefined); });
     siraj.lantern.addEventListener('click', () => { sfx.star(); siraj.react('joy'); sparkle(siraj.lantern, { count: 10, power: 3 }); });
     openOverlay(card, 'end');
     hush(); witness?.show(false);
@@ -349,10 +356,10 @@ function player(el, { ui, lines, go }, story, dir, voice) {
   nextBtn.addEventListener('click', next);
   prevBtn.addEventListener('click', prev);
   text.addEventListener('click', () => { if (!busy && !revealed()) revealAll(); });
-  $('.film__close').addEventListener('click', () => { sfx.tap(); go('#/stories'); });
+  $('.film__close').addEventListener('click', () => { sfx.tap(); go(exitTo); });
   const onKey = e => {
     if (!overlay.hidden) return;
-    if (e.key === 'ArrowLeft') next(); else if (e.key === 'ArrowRight') prev(); else if (e.key === 'Escape') go('#/stories');
+    if (e.key === 'ArrowLeft') next(); else if (e.key === 'ArrowRight') prev(); else if (e.key === 'Escape') go(exitTo);
   };
   document.addEventListener('keydown', onKey);
 

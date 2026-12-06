@@ -9,12 +9,16 @@ stories = json.loads(Path('content/stories.json').read_text())['stories']
 scenes = json.loads(Path('content/scenes.json').read_text())
 FALLBACK = {'set': 'mountain', 'state': {'time': 'night', 'cave': 'dim'}, 'camera': {'from': [600, 430, 760], 'to': [610, 340, 520], 'dur': 16}}
 out = []
+def ask(s):  # «سؤال المائدة» لصفحة الأهالي: سؤال الاختيار في الحكاية وجوابه الصحيح
+    c = s.get('choice') or {}
+    a = next((o['text'] for o in c.get('options', []) if o.get('correct')), '')
+    return {'q': c['question'], 'a': a} if c.get('question') and a else None
 for s in stories:
     d = scenes.get(s['id'], {})
     sc = d.get('scenes') or []
     i = d.get('thumb') or 0
     th = sc[i] if i < len(sc) else FALLBACK  # كما في المكتبة: مشهد الغلاف أو مشهد احتياطي
     out.append({'id': s['id'], 'title': s['title'], 'witness': s['witness'], 'lesson': s['lesson'], 'sources': s['sources'],
-                'thumb': {k: th[k] for k in ('set', 'state', 'camera') if k in th}, 'art': d.get('witness')})
+                'ask': ask(s), 'thumb': {k: th[k] for k in ('set', 'state', 'camera') if k in th}, 'art': d.get('witness')})
 Path('content/catalog.json').write_text(json.dumps({'_note': 'مولَّد بـ tools/catalog_build.py من stories.json وscenes.json؛ لا يُعدَّل باليد.', 'stories': out}, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
 print(len(out), 'حكاية')

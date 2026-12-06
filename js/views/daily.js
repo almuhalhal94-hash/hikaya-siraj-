@@ -32,7 +32,7 @@ export const icon = k => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[k]
 
 function todaySaid() { const d = store.state.daily; return d?.day === dayKey() ? d.said || [] : []; }
 
-export default async function daily(el, { ui, go }) {
+export default async function daily(el, { ui, go, args = [] }) {
   const t = ui.adhkar.daily, data = await content('daily');
   const page = html(`
     <section class="page dy">
@@ -111,5 +111,8 @@ export default async function daily(el, { ui, go }) {
   document.addEventListener('keydown', onKey);
   paintCount();
   el.append(page);
+  // #/adhkar/daily/<موقف> يفتح الموقف مباشرة (محطة «قبل النوم» في رحلة اليوم)
+  const deep = data.groups.find(g => g.id === args[1]);
+  if (deep) show(deep);
   return () => document.removeEventListener('keydown', onKey);
 }

@@ -1,6 +1,8 @@
 // نقطة البداية: الموجّه (hash router)، الانتقالات بين الصفحات، وشريط الأعلى.
 import { store, kids, content, dayPart, dayKey, wait, reducedMotion, touchDay } from './core.js';
 import { signSvg } from './kids-art.js';
+import { pickKid } from './kids-pick.js';
+import { record as recordJourney } from './journey.js';
 import { initSky, initFx, setKidStars, sparkle } from './sky.js';
 import { SIRAJ_SVG } from './siraj.js';
 import { sfx, setSound } from './audio.js';
@@ -45,6 +47,7 @@ async function render() {
   view.textContent = '';
   window.scrollTo(0, 0);
   setKidStars(store.state.stars);
+  recordJourney();
   cleanup = await mount(view, { ...ctx, args });
   view.classList.remove('is-leaving');
 }
@@ -161,6 +164,7 @@ async function start() {
   window.addEventListener('hashchange', queueRender);
   await queueRender();
   document.body.classList.add('is-ready');
+  pickKid(ui); // «من أنت؟» إذا كان في الجهاز أكثر من طفل
   // بعد ظهور الصفحة: تجهيز بقية الأقسام في الخلفية فيكون فتحها فوريًّا
   const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
   idle(() => Object.values(routes).forEach(r => r().catch(() => {})));

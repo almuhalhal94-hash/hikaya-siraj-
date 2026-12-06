@@ -142,6 +142,7 @@ body.in-film .topbar, body.in-film #ground, body.in-film .moon { display: none; 
 .film__dots i.is-now { transform: scale(1.45); }
 .film.has-overlay .film__panel { opacity: .1; }
 .film:has(.film__overlay[data-kind="title"]:not([hidden])) .film__panel { opacity: 0; }
+.film:has(.film__overlay[data-kind="title"]:not([hidden])) .film__top { z-index: 6; } /* زر الإغلاق يعمل من بطاقة العنوان أيضًا */
 .film__panel { transition: opacity .4s ease; position: absolute; z-index: 2; inset-inline: 0; bottom: 0; padding: 96px 18px calc(16px + var(--safe-b)); display: grid; justify-items: center; gap: 12px; background: linear-gradient(180deg, rgba(3, 6, 15, 0), rgba(3, 6, 15, .72) 80px, rgba(3, 6, 15, .9)); }
 .film__text { max-width: 44ch; min-height: calc(1.85em * 5); text-align: center; font-size: clamp(1.14rem, 4.7vw, 1.42rem); line-height: 1.85; color: var(--cream); text-shadow: 0 2px 10px #000; cursor: pointer; }
 .film__text .w { display: inline-block; white-space: pre; opacity: 0; animation: word-in .5s ease forwards; }

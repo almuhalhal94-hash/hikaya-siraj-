@@ -72,6 +72,17 @@
 .od.is-done .od__card { cursor: default; border-color: var(--gold); }
 .od__check { min-width: 180px; }
 .od__check:disabled { opacity: .5; }
+.od__listen {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 18px; border-radius: 999px; font: inherit; font-weight: 800; font-size: 1.02rem;
+  color: var(--cream); background: rgba(95, 214, 200, .14); border: 2px solid rgba(95, 214, 200, .55); box-shadow: 0 0 18px rgba(95, 214, 200, .18); cursor: pointer;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background .2s, scale .2s var(--ease-spring);
+}
+.od__listen svg { width: 24px; height: 24px; color: var(--teal-soft); flex: none; }
+.od__listen:active { scale: .96; }
+.od__listen:hover { background: rgba(95, 214, 200, .24); }
+.od__listen.is-pop { animation: od-listen .7s var(--ease-out); }
+@keyframes od-listen { from { opacity: 0; translate: 0 10px; filter: blur(6px); } }
+.od.is-done .od__listen { display: none; }
 
 /* ——— من الشاهد؟ ——— */
 .wt { display: grid; gap: 14px; justify-items: center; }
