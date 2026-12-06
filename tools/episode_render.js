@@ -80,7 +80,7 @@ const CLOCK = () => {
     if (f % (FPS * 10) === 0) process.stdout.write(`\r${Math.round(ms / 1000)}ث (${Math.round((Date.now() - t0) / 1000)}ث فعلية)   `);
     if (await p.evaluate(() => window.__done || !!window.__error) || ms >= UNTIL) break;
   }
-  const info = await p.evaluate(() => ({ audio: window.__audio, amb: window.__amb, dur: window.__dur, err: window.__error }));
+  const info = await p.evaluate(() => ({ audio: window.__audio, amb: window.__amb, bed: window.__bed, duck: window.__duck, dur: window.__dur, err: window.__error }));
   await b.close();
   if (info.err) throw new Error(info.err);
   const dur = info.dur || f * dt;
@@ -108,6 +108,19 @@ const CLOCK = () => {
       + `pan=stereo|c0=c0|c1=c0,adelay=${m.from}|${m.from}[a${k}]`);
     k++;
   });
+  // أنشودة الخلفية (--bed ملف): تتكرر طوال الحلقة، مستواها يتبع __bed بانتقال ٠٫٨ ث،
+  // وتسكت تمامًا قبل كل تلاوة بنصف ثانية حتى تنتهي، ثم تعود بعدها تدريجيًّا (طلب أ. طلال)
+  const BED = opt('--bed');
+  if (BED && info.bed?.length) {
+    const S = ms => (ms / 1000).toFixed(2);
+    let prev = 0, expr = '0';
+    info.bed.forEach(({ at, gain }, i) => { expr = i ? `if(lt(t,${S(at)}),${expr},${prev}+(${gain - prev})*min(1,(t-${S(at)})/0.8))` : `if(lt(t,${S(at)}),0,${gain})`; prev = gain; });
+    const duck = (info.duck || []).map(([a, b]) => `(1-clip((t-${S(a - 800)})/0.3,0,1)*clip((${S(b + 1300)}-t)/1.0,0,1))`);
+    const dexpr = duck.length ? duck.join('*') : '1';
+    inputs.push('-stream_loop', '-1', '-i', BED);
+    filters.push(`[${info.audio.length + 1}:a]aresample=48000,pan=stereo|c0=c0|c1=c0,atrim=0:${S(dur)},volume='(${expr})*(${dexpr})':eval=frame,afade=t=out:st=${S(dur - 1800)}:d=1.8[a${k}]`);
+    k++;
+  }
   const mix = `${filters.join(';')};${Array.from({ length: k }, (_, i) => `[a${i}]`).join('')}amix=inputs=${k}:normalize=0:duration=longest,`
     + `apad=whole_dur=${(dur / 1000).toFixed(2)},atrim=0:${(dur / 1000).toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11[aout]`;
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, ...inputs, '-filter_complex', mix, '-map', '0:v', '-map', '[aout]',

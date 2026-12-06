@@ -175,3 +175,19 @@ body.ep.is-out::after { opacity: 1; }
 .rm--plain .rm-g1, .rm--plain .rm-g2 { display: none; }
 .rm--plain .rm-lyric { font-size: 62px; }
 .ep__card--title h3 { margin: 0 0 6px; font-size: 64px; font-weight: 800; color: #f0c674; }
+/* ——— موشن الكلام ——— */
+.ep__kt { position: absolute; z-index: 3; left: 160px; right: 160px; top: 150px; height: 560px; display: grid; place-items: center; pointer-events: none; }
+.kt__p { grid-area: 1 / 1; max-width: 1500px; text-align: center; font-size: 92px; font-weight: 800; line-height: 1.55; color: #fff6e2;
+  text-shadow: 0 6px 26px rgba(0, 0, 0, .75), 0 0 2px rgba(0, 0, 0, .9); transition: opacity .3s, transform .45s cubic-bezier(.5, 0, .7, .4), filter .3s; }
+.kt__p.is-out { opacity: 0; transform: translateY(-130px) scale(.9); filter: blur(8px); }
+.kt__w { display: inline-block; animation: kt-in .5s cubic-bezier(.3, 1.5, .5, 1) both, kt-now 1.1s ease both; animation-delay: var(--d), var(--d); }
+.kt__w.is-key { animation-name: kt-in, kt-key; }
+@keyframes kt-in { from { opacity: 0; transform: translateY(46px) scale(1.55); filter: blur(10px); } 60% { opacity: 1; filter: blur(0); } }
+@keyframes kt-now { 0%, 30% { color: #ffd77a; text-shadow: 0 0 30px rgba(255, 205, 110, .8), 0 6px 26px rgba(0, 0, 0, .75); } }
+@keyframes kt-key { from, 30% { color: #ffe9a8; text-shadow: 0 0 36px rgba(255, 205, 110, .95), 0 6px 26px rgba(0, 0, 0, .75); } to { color: #f3c86a; text-shadow: 0 0 18px rgba(243, 200, 106, .45), 0 6px 26px rgba(0, 0, 0, .75); } }
+.kt__p.is-q { font-size: 98px; padding: 34px 70px 44px; border-radius: 34px; color: #ffe6a6; background: linear-gradient(rgba(43, 20, 16, .9), rgba(26, 11, 9, .9));
+  border: 3px solid #c9944e; box-shadow: 0 0 0 12px rgba(201, 148, 78, .12), 0 0 80px rgba(255, 180, 90, .35); animation: kt-card .7s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes kt-card { from { opacity: 0; transform: scale(.7) rotate(-2deg); } }
+.kt__p.is-bang .kt__w:last-child { animation-name: kt-in, kt-now, kt-shake; animation-duration: .5s, 1.1s, .5s; animation-delay: var(--d), var(--d), calc(var(--d) + .35s); }
+@keyframes kt-shake { 25% { transform: rotate(-5deg) scale(1.15); } 60% { transform: rotate(4deg) scale(1.1); } }
+.kt__p.is-ay { font-size: 84px; color: #fff; }

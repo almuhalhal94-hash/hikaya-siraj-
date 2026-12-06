@@ -21,6 +21,8 @@ const J = n => fetch(ROOT + 'content/' + n + '.json').then(r => r.json());
 
 window.__audio = []; // {src, at, gain}
 window.__amb = [];   // {kind, from, to}
+window.__bed = [];   // مستوى أنشودة الخلفية: {at, gain}
+window.__duck = [];  // مواضع التلاوة [من، إلى] بالمللي ثانية: الأنشودة تسكت قبلها وتعود بعدها
 const T0 = { t: 0 };
 const at = () => Math.round(now() - T0.t);
 const sfx = (src, gain = 1) => window.__audio.push({ src, at: at(), gain, sfx: true });
@@ -103,7 +105,16 @@ async function main() {
   const twinkles = (n = 60) => Array.from({ length: n }, () =>
     `<i class="tw" style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;--s:${0.5 + Math.random() * 1.3};animation-delay:-${(Math.random() * 3).toFixed(2)}s;animation-duration:${(2 + Math.random() * 2.5).toFixed(2)}s"></i>`).join('');
   const hop = s => esc(s).split(' ').map((w, i) => `<span class="hop" style="animation-delay:${0.15 + i * 0.12}s">${w}</span>`).join(' ');
-  const S = {
+  // مؤثرات رمضان (الحلقة الأولى) ومؤثرات السلسلة: لوحة مختلفة كليًّا (طلب أ. طلال: ملّ من البريق والصوت السحري المكرر)
+  // السلسلة = «كتاب حكايات»: تقليب ورق، طَرقات خشب، طبشور يكتب الدرس، قطرة ماء، عصفور، وإغلاق الكتاب. كلها تسجيلات حقيقية CC0 عدا الطبشور (CC BY 4.0).
+  const S = SERIES ? {
+    lamp: 'openverse/whoosh/deep-whoosh-1-eab8a6.mp3', swoosh: 'openverse/page-turn/page-turn-ae81dc.mp3',
+    cut: 'earshot/swipe_cloth.ogg', pop: 'earshot/fit_hit_bamboo_tok.ogg', pop2: 'earshot/knock_wood.ogg',
+    win: 'openverse/birds-chirping/bird-chirp-5e6e53.mp3', twinkle: 'openverse/birds-chirping/single-bird-chirp-454822.mp3',
+    swell: 'earshot/swish_cane.ogg', riser: 'earshot/knock_wood.ogg',
+    drop: 'openverse/water-drop/single-water-drop-3b3af2.mp3', chalk: 'openverse/chalk-board/writing-chalk-long-01-wav-5da696.mp3',
+    close: 'openverse/book-close/book-close-3ce478.mp3', page: 'openverse/page-turn/page-turn-1-cee974.mp3'
+  } : {
     lamp: 'openverse/magic/magic-sound-1-wav-841f02.mp3', swoosh: 'openverse/swoosh/space-swoosh-brighter-7941e0.mp3',
     cut: 'earshot/whoosh_fast_crisp.ogg', pop: 'earshot/pro_pop_in_round.ogg', pop2: 'earshot/pro_pop_bloop.ogg',
     win: 'openverse/sparkle/sparkling-star-04-wav-a56694.mp3', twinkle: 'openverse/sparkle/sparkling-star-05-wav-04c3cf.mp3',
@@ -123,11 +134,49 @@ async function main() {
   requestAnimationFrame(lip);
   const say = async (clip, gain = 1) => {
     window.__audio.push({ src: clip.src, at: at(), gain });
+    clip.recite?.forEach(([a, b]) => window.__duck.push([at() + a, at() + b]));
     speaking = { clip, t0: now() }; wit?.talking(true);
     await sleep(clip.ms);
     speaking = null; wit?.talking(false);
   };
 
+  // ——— موشن الكلام (السلسلة): جملة الراوي كبيرة في وسط الشاشة، كل كلمة تقفز لحظة نطقها،
+  // والأقوال المنقولة «…» في لوح ذهبي بارز. يحلّ محل الترجمة الصغيرة أسفل الشاشة. ———
+  const kt = document.querySelector('.ep__kt');
+  const KEY = /ﷺ|الله|الصدّيق|أبو|أبا|بكر|النبي/;
+  const kinetic = (txt, times, endMs) => {
+    const toks = []; let n = 0, inQ = false;
+    for (const part of txt.split(/(﴿[^﴾]*﴾|«[^»﴿]*»)/)) {
+      const ay = part[0] === '﴿';
+      for (const w of part.split(/\s+/).filter(Boolean)) {
+        if (!ay && w.includes('«')) inQ = true;
+        toks.push({ w, t: times?.[n] ?? null, q: !ay && inQ, ay });
+        if (!ay && w.includes('»')) inQ = false;
+        n++;
+      }
+    }
+    let last = 0; toks.forEach(k => { if (k.t == null) k.t = last + 260; last = k.t; });
+    const ph = []; let cur = [];
+    toks.forEach(k => {
+      if (cur.length && (k.q !== cur[0].q || k.ay !== cur[0].ay)) { ph.push(cur); cur = []; }
+      cur.push(k);
+      const stop = /[،.؟!:»]$/.test(k.w) && (!k.q || /»/.test(k.w) || cur.length >= 6);
+      if (stop || cur.length >= 8) { ph.push(cur); cur = []; }
+    });
+    if (cur.length) ph.push(cur);
+    const out = () => kt.querySelectorAll('.kt__p:not(.is-out)').forEach(e => { e.classList.add('is-out'); setTimeout(() => e.remove(), 700); });
+    ph.forEach(p => setTimeout(() => {
+      out();
+      const el = document.createElement('div'), t0 = p[0].t;
+      el.className = 'kt__p' + (p[0].q ? ' is-q' : '') + (p[0].ay ? ' is-ay' : '') + (/!$/.test(p.at(-1).w) ? ' is-bang' : '');
+      el.innerHTML = p.map(k => `<span class="kt__w${KEY.test(k.w) ? ' is-key' : ''}" style="--d:${Math.max(0, k.t - t0)}ms">${esc(k.w)}</span>`).join(' ');
+      kt.append(el);
+      if (p[0].q) { sfx(S.pop, 0.22); setTimeout(() => burst(el, { n: 26, power: 0.9 }), 250); }
+    }, Math.max(0, t0Of(p) - 90)));
+    setTimeout(out, endMs + 1100);
+  };
+  const t0Of = p => p[0].t;
+  const bed = g => SERIES && window.__bed.push({ at: at(), gain: g }); // الأنشودة: كاملة في المقدمة والخاتمة، خافتة تحت الراوي
   window.__ready = true;
   await new Promise(r => (window.__go = r)); // ينتظر المصوِّر ليبدأ الساعة
   T0.t = now();
@@ -149,16 +198,18 @@ async function main() {
   if (SERIES) {
     // افتتاحية السلسلة (نحو ١١ ثانية): صندوق العنوان ← سِراج يصعد ويضيء ← الهلال والمسجد ← اسم السلسلة
     const sb = (rm, h, p, on) => { rm.querySelector('.rm-box h1').textContent = h; rm.querySelector('.rm-box p').textContent = p; rm.classList.toggle('is-box', on); };
-    await showCard('ep__card--rm', ramadanScene({ plain: true }));
+    bed(1); await showCard('ep__card--rm', ramadanScene({ plain: true }));
     const rm = card.querySelector('.rm');
-    sfx(S.swell, 0.35); sb(rm, t.brand, seriesName, true);
-    await sleep(2600); sfx(S.cut, 0.3); sb(rm, t.brand, seriesName, false);
-    await sleep(400); rm.classList.add('is-lamp'); sfx(S.swoosh, 0.4);
-    await sleep(900); rm.classList.add('is-lit'); sfx(S.lamp, 0.55); burst(rm.querySelector('.rm-lamp'), { n: 44, power: 1.3 });
-    await sleep(1400); rm.classList.add('is-moon'); sfx(S.twinkle, 0.3);
-    await sleep(1300); rm.classList.add('is-mosque'); sfx(S.pop2, 0.3); burst(rm.querySelector('.rm-mosque'), { n: 30 });
-    await sleep(900); const ly = rm.querySelector('.rm-lyric'); ly.innerHTML = hop(seriesName + ' · ' + t.series_tag); sfx(S.pop, 0.35);
-    await sleep(2000); rm.classList.add('is-big'); sfx(S.win, 0.45);
+    sfx(S.swoosh, 0.5); sb(rm, t.brand, seriesName, true);
+    await sleep(2600); sfx(S.page, 0.45); sb(rm, t.brand, seriesName, false);
+    await sleep(400); rm.classList.add('is-lamp'); sfx(S.cut, 0.4);
+    await sleep(900); rm.classList.add('is-lit'); sfx(S.lamp, 0.5); burst(rm.querySelector('.rm-lamp'), { n: 44, power: 1.3 });
+    await sleep(1400); rm.classList.add('is-moon'); sfx(S.drop, 0.45);
+    await sleep(1300); rm.classList.add('is-mosque');
+    for (let w = 0; w < 7; w++) setTimeout(() => sfx(w % 2 ? S.pop2 : S.pop, 0.32), w * 180); // طَرقة لكل نافذة تضيء
+    await sleep(1500); burst(rm.querySelector('.rm-mosque'), { n: 30 });
+    const ly = rm.querySelector('.rm-lyric'); ly.innerHTML = hop(seriesName + ' · ' + t.series_tag); sfx(S.page, 0.4);
+    await sleep(2000); rm.classList.add('is-big'); sfx(S.twinkle, 0.5);
     await sleep(500); burst(rm.querySelector('.rm-lamp'), { n: 60, power: 1.6 });
     await sleep(1100);
   } else {
@@ -178,7 +229,7 @@ async function main() {
 
   // ——— ٢) عنوان الحلقة على أول مشهد ———
   window.__amb.push({ kind: 'wind', from: at(), to: null });
-  await stage.show(dir.scenes[0]);
+  bed(0.4); await stage.show(dir.scenes[0]);
   document.body.classList.remove('is-open'); document.body.classList.add('is-film');
   sfx(S.swoosh, 0.4);
   await showCard('ep__card--title', `<small>${esc((seriesName ? seriesName + ' · ' : '') + fill(t.ep, { n: AR(N) }))}</small>${who && SERIES ? `<h3>${esc(who)}</h3>` : ''}<h1>${hop(story.title)}</h1>
@@ -195,10 +246,10 @@ async function main() {
     wit?.setMood(spec.mood);
     await sleep(n ? 700 : 300);
     const clip = v.scenes[n];
-    text.parentElement.classList.add('is-on');
-    renderText(text, story.scenes[n].text, clip.words, clip.ms);
+    if (SERIES) kinetic(story.scenes[n].text, clip.words, clip.ms);
+    else { text.parentElement.classList.add('is-on'); renderText(text, story.scenes[n].text, clip.words, clip.ms); }
     clip.ayah?.forEach(ms => setTimeout(() => wit?.setMood('wonder'), ms));
-    await say(clip);
+    bed(0.12); await say(clip);
     await sleep(1700);
     text.parentElement.classList.remove('is-on');
     await sleep(500);
@@ -223,9 +274,9 @@ async function main() {
     await sleep(250); sfx(S.pop, 0.4);
     await sleep(300);
     await say(v.choice);
-    card.classList.add('is-count');
+    card.classList.add('is-count'); bed(0.35);
     const b = card.querySelector('.pz__count b');
-    for (let s = 12; s > 0; s--) { b.textContent = AR(s); if (s === 3) sfx(S.riser, 0.22); await sleep(1000); }
+    for (let s = 12; s > 0; s--) { b.textContent = AR(s); if (SERIES ? s <= 3 : s === 3) sfx(S.riser, SERIES ? 0.3 : 0.22); await sleep(1000); }
     card.classList.remove('is-count'); card.classList.add('is-answer');
     sfx(S.win, 0.5); burst(card.querySelector('.is-right'), { n: 60, power: 1.6 });
     await sleep(500); burst(card.querySelector('.is-right'), { n: 30, power: 0.9 });
@@ -239,13 +290,14 @@ async function main() {
   await showCard('ep__card--lesson', `<small>${esc(t.lesson)}</small><h2 class="film__text"></h2>`);
   sfx(S.swoosh, 0.35);
   await sleep(600);
-  renderText(card.querySelector('h2'), story.lesson, v.lesson.words, v.lesson.ms);
+  bed(0.12); renderText(card.querySelector('h2'), story.lesson, v.lesson.words, v.lesson.ms);
+  if (S.chalk) sfx(S.chalk, 0.12); // الطبشور يكتب الدرس، خافتًا تحت الصوت
   await say(v.lesson);
   burst(card.querySelector('h2'), { n: 36, power: 1.2 }); sfx(S.twinkle, 0.3);
   await sleep(2600);
 
   // ——— ٦) مهمة اليوم ———
-  sfx(S.pop2, 0.3);
+  bed(0.45); sfx(S.pop2, 0.3);
   await showCard('ep__card--mission', `<small>${esc(t.mission)}</small><h2>${esc(t.mission_text)}</h2>`);
   await sleep(6500);
 
@@ -259,15 +311,16 @@ async function main() {
   wit?.show(false);
   if (SERIES) {
     // خاتمة السلسلة (نحو ١٣ ثانية): قطرة ← شجرة ← ثمرة ← رمز الجوال ← صندوق العنوان
-    await showCard('ep__card--rm ep__card--outro', ramadanScene({ plain: true }) + `<div class="end__qr"><img src="qr-${ID}.png" alt=""><p><b>${esc(t.next)}</b>${esc(t.phone)}</p></div>`);
+    bed(1); await showCard('ep__card--rm ep__card--outro', ramadanScene({ plain: true }) + `<div class="end__qr"><img src="qr-${ID}.png" alt=""><p><b>${esc(t.next)}</b>${esc(t.phone)}</p></div>`);
     const rm = card.querySelector('.rm'); rm.classList.add('is-lamp', 'is-lit', 'is-moon', 'is-mosque', 'is-tree0');
-    await sleep(1200); rm.classList.add('is-drop'); sfx(S.pop2, 0.35);
-    await sleep(1050); rm.classList.add('is-tree'); sfx(S.swell, 0.3);
-    await sleep(2100); rm.classList.add('is-fruit'); sfx(S.twinkle, 0.35);
+    await sleep(1200); rm.classList.add('is-drop'); setTimeout(() => sfx(S.drop, 0.5), 950);
+    await sleep(1050); rm.classList.add('is-tree'); sfx(S.cut, 0.35);
+    await sleep(2100); rm.classList.add('is-fruit');
+    for (let f = 0; f < 8; f++) setTimeout(() => sfx(f % 2 ? S.pop2 : S.pop, 0.28), f * 120);
     await sleep(1300); burst(rm.querySelector('.rm-crown'), { n: 50, power: 1.3 }); sfx(S.win, 0.4);
-    await sleep(1000); card.classList.add('is-qr'); sfx(S.swoosh, 0.35);
+    await sleep(1000); card.classList.add('is-qr'); sfx(S.page, 0.4);
     await sleep(4200); card.classList.remove('is-qr');
-    rm.querySelector('.rm-box h1').textContent = t.brand; rm.querySelector('.rm-box p').textContent = seriesName; rm.classList.add('is-box'); sfx(S.lamp, 0.4);
+    rm.querySelector('.rm-box h1').textContent = t.brand; rm.querySelector('.rm-box p').textContent = seriesName; rm.classList.add('is-box'); sfx(S.close, 0.5);
     burst(rm.querySelector('.rm-lamp'), { n: 50, power: 1.4 });
     await sleep(1800);
   } else {
