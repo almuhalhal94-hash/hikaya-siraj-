@@ -156,7 +156,15 @@ function starPath(x, y, r, rot) {
   fc.closePath();
 }
 
-let rings = [];
+let rings = [], fliers = [];
+/** نجمة تطير في قوس من موضع اللمس إلى سماء نجوم الطفل، وتهبط بنابض ثم تنفجر بريقًا صغيرًا. */
+export function flyStar(x, y, { delay = 0, onLand } = {}) {
+  if (!fx || reducedMotion()) { onLand?.(); return; }
+  const w = window.innerWidth, h = window.innerHeight;
+  const tx = w * (0.35 + Math.random() * 0.3), ty = h * (0.1 + Math.random() * 0.12);
+  fliers.push({ x0: x, y0: y, tx, ty, cx: (x + tx) / 2 + (x < w / 2 ? -1 : 1) * w * 0.25, cy: Math.min(y, ty) - h * 0.05, t: -delay, onLand });
+  if (!running) { running = true; requestAnimationFrame(fxLoop); }
+}
 /** حلقة نور صغيرة تتسع وتخبو في موضع اللمس. */
 export function ripple(x, y, col = '#ffd77a') {
   if (!fx || reducedMotion()) return;
@@ -172,6 +180,21 @@ function fxLoop() {
     fc.globalAlpha = Math.max(r.life, 0) * 0.7; fc.strokeStyle = r.col; fc.lineWidth = 2.5 * r.life + 0.5;
     fc.beginPath(); fc.arc(r.x, r.y, 6 + e * 34, 0, TAU); fc.stroke();
   }
+  fliers = fliers.filter(f => f.t < 1);
+  for (const f of fliers) {
+    f.t += 1 / 54; if (f.t < 0) continue;
+    const q = Math.min(f.t, 1), e = q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2; // ease-in-out
+    const u = 1 - e, x = u * u * f.x0 + 2 * u * e * f.cx + e * e * f.tx, y = u * u * f.y0 + 2 * u * e * f.cy + e * e * f.ty;
+    const r = 7 + Math.sin(q * Math.PI) * 9;
+    fc.globalAlpha = 0.35; fc.fillStyle = '#fff4cf'; fc.beginPath(); fc.arc(x, y, r * 1.8, 0, TAU); fc.fill();
+    fc.globalAlpha = 1; fc.fillStyle = '#ffd77a'; starPath(x, y, r, q * 6); fc.fill();
+    if (Math.random() < 0.6) parts.push({ x, y, vx: (Math.random() - .5) * 1.2, vy: (Math.random() - .5) * 1.2, r: 1.5 + Math.random() * 2, rot: 0, spin: .1, life: .7, fade: .03, col: '#fff4cf' });
+    if (f.t >= 1) {
+      for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; parts.push({ x, y, vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 2.6 - .6, r: 2.5 + Math.random() * 2.5, rot: a, spin: .2, life: 1, fade: .03, col: i % 2 ? '#ffd77a' : '#fff4cf' }); }
+      rings.push({ x, y, col: '#ffd77a', life: 1 });
+      f.onLand?.();
+    }
+  }
   parts = parts.filter(p => p.life > 0);
   for (const p of parts) {
     p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.vx *= 0.985; p.rot += p.spin; p.life -= p.fade;
@@ -179,7 +202,7 @@ function fxLoop() {
     starPath(p.x, p.y, p.r, p.rot); fc.fill();
   }
   fc.globalAlpha = 1;
-  if (parts.length || rings.length) requestAnimationFrame(fxLoop);
+  if (parts.length || rings.length || fliers.length) requestAnimationFrame(fxLoop);
   else { running = false; fc.clearRect(0, 0, window.innerWidth, window.innerHeight); }
 }
 

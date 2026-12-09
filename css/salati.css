@@ -92,7 +92,7 @@
 .ln-q__opt:active { transform: scale(.95); }
 .ln-q__opt.is-right { background: rgba(95, 214, 200, .35); border-color: var(--teal); box-shadow: 0 0 18px rgba(95, 214, 200, .6); }
 .ln-q__opt.is-wrong { animation: ln-shake .4s; border-color: #ff9a8a; }
-@keyframes ln-shake { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
+@keyframes ln-shake { 0%, 100% { translate: 0; } 15% { translate: -7px 0; } 35% { translate: 5px 0; } 55% { translate: -3px 0; } 75% { translate: 1.5px 0; } }
 .ln-q__why { min-height: 1.5em; font-weight: 800; color: var(--teal-soft); text-align: center; line-height: 1.7; }
 .ln-res { display: grid; gap: 8px; justify-items: center; text-align: center; }
 .ln-res__score { font-size: 1.3rem; font-weight: 800; color: var(--gold); }

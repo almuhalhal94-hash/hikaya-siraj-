@@ -270,6 +270,6 @@
 .ay__tile:active { transform: translateY(3px); box-shadow: 0 1px 0 #0a2626; }
 .ay__tile.is-used { opacity: .2; pointer-events: none; }
 .ay__tile.is-wrong { animation: ay-shake .4s ease; border-color: #ff8a8a; }
-@keyframes ay-shake { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
+@keyframes ay-shake { 0%, 100% { translate: 0; } 15% { translate: -7px 0; } 35% { translate: 5px 0; } 55% { translate: -3px 0; } 75% { translate: 1.5px 0; } }
 .ay__listen { justify-self: center; }
 @media (prefers-reduced-motion: reduce) { .pr__in { transition: none; } .pr__card, .ay__tile, .ay__slot.is-full { animation: none; } }

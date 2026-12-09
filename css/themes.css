@@ -17,3 +17,16 @@ body[data-route="house"]  { --sky-a: #2f2150; --sky-b: #1c1333; --sky-c: #0d0919
 }
 body[data-route="quran"], body[data-route="adhkar"], body[data-route="games"],
 body[data-route="salati"], body[data-route="hadith"], body[data-route="house"] { background: var(--sky-c); }
+
+/* ——— تفاعلات حيّة ——— */
+/* الإجابة الصحيحة تقفز بنابض (back-out) ثم تستقر؛ بخاصية scale المستقلة فلا تمسّ transform */
+:is(.opt, .wt__opt, .bl__word, .od__card, .ln-q__opt, .ay__tile, .mp__pin).is-right { animation: alive-pop .6s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes alive-pop { 0% { scale: .9; } 45% { scale: 1.12; } 70% { scale: .97; } 100% { scale: 1; } }
+/* سراج يلتفت قليلًا نحو إصبع الطفل */
+.siraj { transform: rotate(var(--lean, 0deg)); transition: transform .9s cubic-bezier(.34, 1.56, .64, 1); }
+.siraj__halo { transition: opacity .4s; }
+.siraj.is-near .siraj__halo { opacity: 1; filter: brightness(1.25); }
+@media (prefers-reduced-motion: reduce) {
+  :is(.opt, .wt__opt, .bl__word, .od__card, .ln-q__opt, .ay__tile, .mp__pin).is-right { animation: none; }
+  .siraj { transform: none; }
+}
