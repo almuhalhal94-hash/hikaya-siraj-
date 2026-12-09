@@ -4,6 +4,7 @@ import { signSvg } from './kids-art.js';
 import { pickKid } from './kids-pick.js';
 import { record as recordJourney } from './journey.js';
 import { initSky, initFx, setKidStars, sparkle } from './sky.js';
+import { initAlive } from './alive.js';
 import { SIRAJ_SVG } from './siraj.js';
 import { sfx, setSound } from './audio.js';
 import home from './views/home.js';
@@ -146,6 +147,7 @@ async function start() {
   touchDay();
   initSky(document.getElementById('sky'));
   initFx(document.getElementById('fx'));
+  initAlive();
 
   const [ui, lines] = await Promise.all([content('ui'), content('siraj')]);
   ctx = { ui, lines, go, refreshChip };
