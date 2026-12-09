@@ -1,0 +1,19 @@
+/* سماء لكل قسم — ثيمات الأقسام (مبنية على منهج theme-factory: لوحة لونية متماسكة لكل هوية)
+   الرئيسية والحكايات تبقى على الكحلي والذهبي (هوية سراج). كل قسم يغيّر: السماء، الأفق، ولون التمييز. */
+
+body[data-route="quran"]  { --sky-a: #0d3a38; --sky-b: #072624; --sky-c: #03130f; --horizon: #1f6b5e; --gold: #8ff0d2; --gold-deep: #3fae94; --cream: #effff8; }
+body[data-route="adhkar"] { --sky-a: #46233f; --sky-b: #2a1530; --sky-c: #140a1a; --horizon: #b5533f; --gold: #ffc38a; --gold-deep: #e07a4f; --cream: #fff1e4; }
+body[data-route="games"]  { --sky-a: #0f4a46; --sky-b: #08302e; --sky-c: #041a19; --horizon: #2fa58f; --gold: #ffd25e; --gold-deep: #e0a020; --cream: #fffbe8; }
+body[data-route="salati"] { --sky-a: #1d4682; --sky-b: #10284f; --sky-c: #07142b; --horizon: #4a7fc0; --gold: #b5dcff; --gold-deep: #6fa6e0; --cream: #f1f8ff; }
+body[data-route="hadith"] { --sky-a: #3d2a1a; --sky-b: #24180f; --sky-c: #120c07; --horizon: #8a5a2b; --gold: #f4c46a; --gold-deep: #c08a3a; --cream: #fff6e6; }
+body[data-route="house"]  { --sky-a: #2f2150; --sky-b: #1c1333; --sky-c: #0d0919; --horizon: #4a4e8f; --gold: #d2c0ff; --gold-deep: #9a84e0; --cream: #f6f1ff; }
+
+:root[data-time] body[data-route="quran"]::before, :root[data-time] body[data-route="adhkar"]::before, :root[data-time] body[data-route="games"]::before,
+:root[data-time] body[data-route="salati"]::before, :root[data-time] body[data-route="hadith"]::before, :root[data-time] body[data-route="house"]::before {
+  background:
+    radial-gradient(120% 60% at 50% 105%, var(--horizon) 0%, transparent 70%),
+    radial-gradient(ellipse at 50% 20%, var(--sky-a) 0%, var(--sky-b) 55%, var(--sky-c) 100%);
+  transition: background .5s;
+}
+body[data-route="quran"], body[data-route="adhkar"], body[data-route="games"],
+body[data-route="salati"], body[data-route="hadith"], body[data-route="house"] { background: var(--sky-c); }
