@@ -212,3 +212,13 @@ body.is-studio { overflow: hidden; }
 }
 @keyframes ds-turn { 0%, 20% { rotate: 0deg; } 55%, 100% { rotate: -90deg; } }
 @media (orientation: landscape) and (max-height: 500px) { .ds__bar .ds__done { min-height: 36px; } .ds { gap: 6px; } }
+
+/* الغميضة بلا علامات (النسخة التجريبية) */
+.hs__spots { cursor: pointer; }
+.hs__tap { position: absolute; width: 46px; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; border: 3px solid #fff4cf; opacity: 0; animation: hs-tap .9s ease-out; }
+.hs__tap.is-cold { border-color: #8fd3ff; }
+.hs__tap.is-warm { border-color: #ffc46b; }
+.hs__tap.is-hot { border-color: #ff7a4d; border-width: 5px; }
+@keyframes hs-tap { 0% { opacity: .9; scale: .3; } 100% { opacity: 0; scale: 1.6; } }
+.hs__peek.is-blink { animation: hs-blink .9s ease-in-out; }
+@keyframes hs-blink { 0%, 100% { opacity: 0; } 40% { opacity: .55; } }

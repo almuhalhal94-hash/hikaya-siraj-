@@ -112,23 +112,27 @@ export default async function house(el, { ui, lines, go }) {
   });
 
   // ——— الغميضة ———
-  const SPOTS = [[82, 26], [16, 30], [12, 80], [86, 82], [50, 88], [50, 12]];
-  let hiding = false, target = -1;
+  // (النسخة التجريبية، طلب أ. طلال 12 ديسمبر): لا دوائر ولا وهج يدل على المخبأ.
+  // الطفل يلمس أي مكان في الغرفة، وسِراج يقول له: بارد، دافئ، حار… حتى يجده.
+  const SPOTS = [[82, 26], [16, 30], [12, 80], [86, 82], [50, 88], [50, 12], [30, 58], [70, 55]];
+  let hiding = false, target = [0, 0], tries = 0;
   const spots = $('.hs__spots'), peek = $('.hs__peek'), sjBox = $('.hs__siraj');
-  SPOTS.forEach(([x, y], i) => {
-    const b = html(`<button class="hs__spot" type="button" style="left:${x}%;top:${y}%"></button>`);
-    b.setAttribute('aria-label', String(i + 1));
-    b.addEventListener('click', e => {
-      e.stopPropagation(); if (!hiding) return;
-      if (i === target) {
-        stopHide(); sfx.success(); siraj.react('joy'); sparkle(siraj.lantern, { count: 22, power: 5 });
-        siraj.say(fill(pick(L.found), vars)); return;
-      }
-      const [tx, ty] = SPOTS[target], warm = Math.hypot(x - tx, (y - ty) * .75) < 45;
-      b.classList.remove('is-miss'); void b.offsetWidth; b.classList.add('is-miss'); sfx.oops();
-      siraj.say(pick(warm ? L.warm : L.cold));
-    });
-    spots.append(b);
+  const HOT = L.hot || ['حار! حار جدًّا! أنا قريب منك!'];
+  spots.addEventListener('click', e => {
+    e.stopPropagation(); if (!hiding) return;
+    const r = spots.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
+    const d = Math.hypot(x - target[0], (y - target[1]) * .8);
+    const dot = html(`<i class="hs__tap" style="left:${x}%;top:${y}%"></i>`); spots.append(dot); setTimeout(() => dot.remove(), 900);
+    if (d < 13) {
+      stopHide(); sfx.success(); siraj.react('joy'); sparkle(siraj.lantern, { count: 22, power: 5 });
+      siraj.say(fill(pick(L.found), vars)); return;
+    }
+    tries++; sfx.tap();
+    dot.classList.add(d < 26 ? 'is-hot' : d < 45 ? 'is-warm' : 'is-cold');
+    siraj.say(pick(d < 26 ? HOT : d < 45 ? L.warm : L.cold));
+    // بعد ٦ محاولات: رمشة ضوء خفيفة لحظة واحدة في المخبأ (تلميح لا علامة ثابتة)
+    if (tries === 6) { peek.style.left = `${target[0]}%`; peek.style.top = `${target[1]}%`; peek.hidden = false; peek.classList.add('is-blink'); setTimeout(() => { peek.hidden = true; peek.classList.remove('is-blink'); }, 900); }
   });
   function stopHide() {
     if (!hiding) return;
@@ -137,14 +141,13 @@ export default async function house(el, { ui, lines, go }) {
   $('.hs__fun--hide').textContent = `🙈 ${t.play_hide}`;
   $('.hs__fun--hide').addEventListener('click', async () => {
     stopHide(); sfx.tap(); siraj.react('shy'); siraj.say(L.hide_start);
-    hiding = true; sjBox.classList.add('is-hiding');
-    target = Math.floor(Math.random() * SPOTS.length);
+    hiding = true; tries = 0; sjBox.classList.add('is-hiding');
+    const [bx, by] = SPOTS[Math.floor(Math.random() * SPOTS.length)];
+    target = [bx + (Math.random() * 8 - 4), by + (Math.random() * 8 - 4)];
     room.scrollIntoView({ behavior: 'smooth', block: 'center' });
     await new Promise(r => setTimeout(r, 1800));
     if (!hiding) return;
-    const [x, y] = SPOTS[target];
-    peek.style.left = `${x}%`; peek.style.top = `${y}%`; peek.hidden = false; spots.hidden = false;
-    sfx.glow(); siraj.say(L.hide_go);
+    spots.hidden = false; siraj.say(L.hide_go);
   });
   siraj.say(fill(pick(lines.greetings[part]), vars));
   if (store.state.lastStory) {

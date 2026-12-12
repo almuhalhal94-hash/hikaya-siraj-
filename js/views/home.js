@@ -328,7 +328,11 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
 
   // ——— وادي المغامرة ———
   const VL = t.v3;
-  const valley = html(`<section class="vl">${VALLEY_DEFS}
+  // الوادي يتبع ساعة الطفل الحقيقية: فجر، نهار، غروب، ليل بيراعات وفوانيس مضيئة (النسخة التجريبية)
+  const hr = new Date().getHours() + new Date().getMinutes() / 60;
+  const phase = new URLSearchParams(location.search).get('t') || (hr >= 4.5 && hr < 7 ? 'dawn' : hr >= 7 && hr < 16 ? 'day' : hr >= 16 && hr < 18.5 ? 'dusk' : 'night');
+  const flies = Array.from({ length: 22 }, (_, i) => `<i class="vl__fly" style="left:${(i * 37) % 96 + 2}%;top:${(i * 173) % 1200 + 40}px;--d:${(i % 7) * -0.9}s;--s:${0.6 + (i % 4) * 0.2}"></i>`).join('');
+  const valley = html(`<section class="vl vl--${phase}">${VALLEY_DEFS}
       <header class="vl__head"><h2></h2><p></p><div class="vl__stones"></div></header>
       <div class="vl__world">
         <svg class="vl__land vl__land--dunes" viewBox="0 0 390 1280" preserveAspectRatio="none" aria-hidden="true">
@@ -341,6 +345,7 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
         <svg class="vl__palm" style="left:2%;top:290px" aria-hidden="true"><use href="#vl-palm"/></svg>
         <svg class="vl__palm vl__palm--s" style="left:82%;top:736px" aria-hidden="true"><use href="#vl-palm"/></svg>
         <i class="vl__cloud" style="top:40px"></i><i class="vl__cloud" style="top:470px;animation-delay:-22s;scale:.7"></i>
+        <div class="vl__flies" aria-hidden="true">${flies}</div>
         <div class="vl__places"></div>
         <div class="vl__walker" aria-hidden="true"><span class="vl__glow"></span>${SIRAJ_SVG}<p class="vl__bub"></p></div>
       </div>

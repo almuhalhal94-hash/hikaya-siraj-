@@ -1,7 +1,7 @@
 // نسخة تجريبية (12 ديسمبر 2026، طلب أ. طلال): الإحساس عند اللمس، أجواء صوتية لكل مكان وموسيقى هادئة،
 // صوت سِراج يمدح الطفل، وسجلّ يرصد أين يتردد الطفل أو يتوقف ليراه وليّ الأمر.
-// تنبيه: الموسيقى تخالف قاعدة المشروع «لا موسيقى»؛ أُضيفت في هذه النسخة التجريبية وحدها بطلبه الصريح.
-import { store } from './core.js';
+// (12 ديسمبر، ملاحظاته): أُلغيت الموسيقى، ولا أصوات أجواء عند الشهود، وجولة تعليمات عند أول دخول.
+import { store, content } from './core.js';
 import { sfx } from './audio.js';
 
 const PRESS = 'button, a[href], [role="button"], label, .vl-place';
@@ -37,18 +37,21 @@ function tapSound(el) {
   o.connect(g).connect(master); o.start(now); o.stop(now + 0.2);
 }
 
-// ——— أجواء كل مكان: أصوات طبيعة مولّدة، وفوقها موسيقى هادئة إن اختيرت ———
+// ——— أجواء كل مكان: أصوات طبيعة مولّدة (بلا موسيقى) ———
 const PLACES = {
-  home: { wind: 0.55, birds: 0.3, chord: [[261.6, 329.6, 392], [220, 261.6, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6]] },
-  adhkar: { wind: 0.25, birds: 1, chord: [[293.7, 370, 440], [246.9, 293.7, 370], [220, 277.2, 329.6], [196, 246.9, 293.7]] },
-  games: { wind: 0.3, birds: 0.5, chord: [[349.2, 440, 523.3], [293.7, 349.2, 440], [261.6, 329.6, 392], [233.1, 293.7, 349.2]] },
-  salati: { water: 0.8, chord: [[220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7], [164.8, 207.7, 246.9]] },
-  hadith: { wind: 0.4, chord: [[196, 246.9, 293.7], [164.8, 196, 246.9], [174.6, 220, 261.6], [146.8, 185, 220]] },
-  house: { crickets: 0.8, chord: [[329.6, 415.3, 493.9], [277.2, 329.6, 415.3], [246.9, 311.1, 370], [220, 277.2, 329.6]] }
+  home: { wind: 0.55, birds: 0.3 },
+  adhkar: { wind: 0.25, birds: 1 },
+  games: { wind: 0.3, birds: 0.5 },
+  salati: { water: 0.8 },
+  hadith: { wind: 0.4 },
+  house: { crickets: 0.8 }
 };
 const SILENT = new Set(['stories', 'quran', 'parents', 'kids', 'lab']); // لا شيء فوق الحكاية المروية ولا فوق القرآن
 let amb = null;
-export const ambMode = () => { try { return localStorage.getItem(AMB_KEY) || 'music'; } catch { return 'music'; } };
+// أ. طلال (12 ديسمبر): الموسيقى لم تعجبه؛ تبقى أصوات الطبيعة فقط
+export const ambMode = () => { try { return localStorage.getItem(AMB_KEY) === 'off' ? 'off' : 'nature'; } catch { return 'nature'; } };
+// لا أصوات أجواء عند الشهود: خزانة الشهود ولعبة «من الشاهد؟»
+const quiet = route => SILENT.has(route) || route === 'house' || /^#\/games\/witness/.test(location.hash);
 
 function stopAmb() {
   if (!amb) return;
@@ -60,9 +63,11 @@ function stopAmb() {
 function startAmb(route) {
   const a = audio(); if (!a || !started) return;
   const mode = ambMode(), p = PLACES[route];
-  if (amb && amb.route === route && amb.mode === mode) return;
+  const key = route + location.hash;
+  if (amb && amb.key === key && amb.mode === mode) return;
+  if (amb && amb.route === route && amb.mode === mode && !quiet(route)) return;
   stopAmb();
-  if (!p || mode === 'off' || SILENT.has(route)) return;
+  if (!p || mode === 'off' || quiet(route)) return;
   const nodes = [], timers = [];
   const bus = a.createGain(); bus.gain.value = 1; bus.connect(ambBus);
   const loopNoise = (type, freq, q, gain, lfo) => {
@@ -77,23 +82,9 @@ function startAmb(route) {
   const chirp = (base, n) => { const t = a.currentTime; for (let i = 0; i < n; i++) { const o = a.createOscillator(), g = a.createGain(), s = t + i * 0.11; o.frequency.setValueAtTime(base, s); o.frequency.exponentialRampToValueAtTime(base * (1.25 + Math.random() * 0.3), s + 0.06); g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.025, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.08); o.connect(g).connect(bus); o.start(s); o.stop(s + 0.1); } };
   if (p.birds) { const tick = () => { if (Math.random() < p.birds) chirp(2600 + Math.random() * 1400, 2 + (Math.random() * 3 | 0)); timers.push(setTimeout(tick, 2200 + Math.random() * 4200)); }; tick(); }
   if (p.crickets) { const tick = () => { const t = a.currentTime; for (let i = 0; i < 6; i++) { const o = a.createOscillator(), g = a.createGain(), s = t + i * 0.045; o.frequency.value = 4300; g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.012 * p.crickets, s + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.03); o.connect(g).connect(bus); o.start(s); o.stop(s + 0.04); } timers.push(setTimeout(tick, 700 + Math.random() * 900)); }; tick(); }
-  if (mode === 'music') { // وسادة هادئة: ثلاث نغمات جيبية بطيئة، تتبدل كل ٧ ثوانٍ، بلا إيقاع
-    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200; lp.connect(bus);
-    let k = 0;
-    const play = () => {
-      const t = a.currentTime;
-      p.chord[k++ % p.chord.length].forEach((fr, i) => {
-        const o = a.createOscillator(), g = a.createGain(); o.type = i ? 'sine' : 'triangle'; o.frequency.value = fr / (i ? 1 : 2);
-        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.022, t + 2.5); g.gain.setValueAtTime(0.022, t + 5.5); g.gain.linearRampToValueAtTime(0.0001, t + 8.5);
-        o.connect(g).connect(lp); o.start(t); o.stop(t + 8.6);
-      });
-      timers.push(setTimeout(play, 7000));
-    };
-    play();
-  }
   ambBus.gain.cancelScheduledValues(a.currentTime);
   ambBus.gain.setTargetAtTime(1, a.currentTime, 1.2);
-  amb = { route, mode, stop() { timers.forEach(clearTimeout); nodes.forEach(n => { try { n.stop(); } catch {} }); bus.disconnect(); } };
+  amb = { route, key, mode, stop() { timers.forEach(clearTimeout); nodes.forEach(n => { try { n.stop(); } catch {} }); bus.disconnect(); } };
 }
 
 // ——— صوت سِراج يمدح (مسجّل)، ويخفض الأجواء وهو يتكلم ———
@@ -159,16 +150,21 @@ export function initLab() {
   document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else if (store.state.sound) ac.resume(); });
   document.getElementById('soundBtn')?.addEventListener('click', () => setTimeout(() => { if (!store.state.sound) stopAmb(); else startAmb(document.body.dataset.route || 'home'); }, 50));
 
-  // زر الأجواء: طبيعة + موسيقى ← طبيعة فقط ← صامت
+  // زر الأجواء: طبيعة ← صامتة
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'lab-amb';
-  const label = () => { const m = ambMode(); btn.textContent = m === 'music' ? 'الأجواء: طبيعة وموسيقى' : m === 'nature' ? 'الأجواء: طبيعة فقط' : 'الأجواء: صامتة'; };
+  const label = () => { btn.textContent = ambMode() === 'off' ? 'أصوات الطبيعة: مطفأة' : 'أصوات الطبيعة: تعمل'; };
   btn.addEventListener('click', () => {
-    const order = ['music', 'nature', 'off'], next = order[(order.indexOf(ambMode()) + 1) % 3];
-    try { localStorage.setItem(AMB_KEY, next); } catch {}
+    try { localStorage.setItem(AMB_KEY, ambMode() === 'off' ? 'nature' : 'off'); } catch {}
     label(); amb && stopAmb(); started = true; setTimeout(() => startAmb(document.body.dataset.route || 'home'), 60);
   });
+  addEventListener('hashchange', () => setTimeout(() => startAmb(document.body.dataset.route || 'home'), 80));
   label(); document.body.append(btn);
+  const help = document.createElement('button');
+  help.type = 'button'; help.className = 'lab-help'; help.textContent = '؟';
+  help.addEventListener('click', () => { location.hash = '#/'; setTimeout(() => tour(true), 300); });
+  document.body.append(help);
+  setTimeout(() => tour(false), 1400);
   paintLabBtn();
 }
 
@@ -180,4 +176,44 @@ function paintLabBtn() {
   if (a) return;
   a = document.createElement('a'); a.className = 'lab-link'; a.href = '#/lab'; a.textContent = 'سجلّ التجربة: أين توقف طفلك؟';
   document.body.append(a);
+}
+
+/* ———————— جولة «كيف ألعب؟» عند أول دخول ———————— */
+const TOUR_KEY = 'hikaya-siraj:lab-intro';
+async function tour(force) {
+  try { if (!force && localStorage.getItem(TOUR_KEY)) return; } catch {}
+  if (document.querySelector('.lab-tour')) return;
+  // ننتظر الوادي (وشاشة «من أنت؟» إن ظهرت)
+  for (let i = 0; i < 40 && (!document.querySelector('.vl') || document.querySelector('.kp')); i++) await new Promise(r => setTimeout(r, 300));
+  if (!document.querySelector('.vl')) return;
+  const ui = await content('ui'), T = ui.lab;
+  const wrap = document.createElement('div'); wrap.className = 'lab-tour';
+  wrap.innerHTML = `<div class="lab-tour__hole"></div><i class="lab-tour__hand">👆</i><div class="lab-tour__card"><p></p><div><button type="button" class="lab-tour__skip"></button><button type="button" class="lab-tour__next"></button></div><span class="lab-tour__dots"></span></div>`;
+  document.body.append(wrap);
+  const hole = wrap.querySelector('.lab-tour__hole'), hand = wrap.querySelector('.lab-tour__hand'), card = wrap.querySelector('.lab-tour__card');
+  wrap.querySelector('.lab-tour__skip').textContent = T.skip;
+  let k = 0;
+  const end = () => { try { localStorage.setItem(TOUR_KEY, '1'); } catch {} wrap.classList.add('is-out'); setTimeout(() => wrap.remove(), 400); };
+  const show = async () => {
+    const st = T.intro[k], el = st.sel && document.querySelector(st.sel);
+    card.querySelector('p').textContent = st.t;
+    wrap.querySelector('.lab-tour__next').textContent = k === T.intro.length - 1 ? T.start : T.next;
+    wrap.querySelector('.lab-tour__dots').innerHTML = T.intro.map((_, i) => `<b class="${i === k ? 'on' : ''}"></b>`).join('');
+    if (el) {
+      el.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'center' });
+      await new Promise(r => setTimeout(r, 450));
+      const r = el.getBoundingClientRect(), pad = 10;
+      const w = Math.min(r.width, innerWidth - 16) + pad * 2, h = Math.min(r.height, innerHeight * .5) + pad * 2;
+      const x = Math.max(4, r.left + r.width / 2 - w / 2), y = Math.max(4, r.top + Math.min(r.height, innerHeight * .5) / 2 - h / 2);
+      Object.assign(hole.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', opacity: 1 });
+      hand.style.left = (x + w / 2) + 'px'; hand.style.top = (y + h - 14) + 'px'; hand.hidden = false;
+      card.classList.toggle('is-top', y + h / 2 > innerHeight * .55);
+    } else {
+      Object.assign(hole.style, { left: '50%', top: '50%', width: '0px', height: '0px' });
+      hand.hidden = true; card.classList.remove('is-top');
+    }
+  };
+  wrap.querySelector('.lab-tour__next').addEventListener('click', () => { if (++k >= T.intro.length) end(); else show(); });
+  wrap.querySelector('.lab-tour__skip').addEventListener('click', end);
+  show();
 }
