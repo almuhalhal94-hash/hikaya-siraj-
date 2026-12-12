@@ -522,3 +522,25 @@ body:not([data-route="home"]) .lab-help { display: none; }
 .vl--dusk .vg { background: linear-gradient(#cf8048, #e2b98a 22%, #cfe7a6 60%, #bfe0a0); }
 .vl--night .vg { background: linear-gradient(#6a4a5e, #4c5a52 22%, #3d6248 60%, #355a40); color: #e9f6d2; }
 .vl--night .vg * { color: inherit; }
+/* (تجريبي) الترحيب، الشاهد الزائر، كنز اليوم */
+.vl__bub.has-go { pointer-events: auto; width: 200px; margin-left: -100px; }
+.vl__bubgo { display: block; margin: 8px auto 0; min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: #f0b84a; color: #4a2208; font: 800 .95rem Tajawal, sans-serif; box-shadow: inset 0 -3px 0 #c98a24; }
+.vl__walker:has(.has-go) { pointer-events: auto; }
+.vl-visitor { position: absolute; z-index: 3; width: 86px; padding: 0; border: 0; background: none; display: grid; justify-items: center; gap: 2px; cursor: pointer; animation: door-in .8s var(--ease-out) 1.2s backwards; }
+.vl-visitor svg { width: 74px; height: 74px; filter: drop-shadow(0 0 12px #fff3c4aa); animation: vl-bob 3.2s ease-in-out infinite; }
+.vl-visitor span { font: 800 .72rem Tajawal, sans-serif; background: #fffbf2; color: #6b3415; padding: 3px 8px; border-radius: 10px; box-shadow: 0 3px 0 #d79a5d; white-space: nowrap; }
+.vl-visitor.is-wave svg { animation: vl-wig .6s ease, vl-bob 3.2s ease-in-out .6s infinite; }
+.vl__hunt { margin: 8px auto 0; padding: 7px 14px; border-radius: 16px; background: #fffbf2cc; color: #7a3b16; font-weight: 800; font-size: .9rem; animation: vl-nudge 2.4s ease-in-out infinite; }
+.vl__hunt.is-got { animation: none; background: #fff3c4; color: #8a5a00; }
+.vl-chest { position: absolute; z-index: 1; width: 54px; translate: -50% -50%; opacity: 0; scale: .4; pointer-events: none; transition: opacity .5s, scale .6s cubic-bezier(.34, 1.56, .64, 1); }
+.vl-chest.is-open { opacity: 1; scale: 1; }
+.vl-chest__lid { transform-origin: 6px 24px; transition: rotate .6s .3s; }
+.vl-chest.is-open .vl-chest__lid { rotate: -24deg; }
+.vl-chest__gem { opacity: 0; transition: opacity .4s .6s; filter: drop-shadow(0 0 6px #7ee0ff); }
+.vl-chest.is-open .vl-chest__gem { opacity: 1; }
+.vl-hint { position: absolute; z-index: 5; translate: -50% -50%; padding: 6px 12px; border-radius: 14px; background: #fff; color: #3a1f10; font: 800 .95rem Tajawal, sans-serif; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 16px #0003; animation: vl-hint 1.8s ease-out forwards; }
+.vl-hint.is-cold { background: #e3f4ff; color: #1d5a85; }
+.vl-hint.is-warm { background: #fff0cf; color: #8a5a00; }
+.vl-hint.is-hot { background: #ffe0d4; color: #a3330e; font-size: 1.05rem; }
+@keyframes vl-hint { 0% { opacity: 0; scale: .5; } 15% { opacity: 1; scale: 1.08; } 30% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% -110%; } }
+.vl--night .vl__hunt { background: #23305ecc; color: #ffe9a8; }

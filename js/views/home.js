@@ -3,6 +3,7 @@ import { content, dayKey, dayPart, fill, html, num, pick, store, wait } from '..
 import { createSiraj, SIRAJ_SVG } from '../siraj.js';
 import { STATIONS, COLORS, today as journeyToday, doneList, nextStation, dayStations, weekDays, lanternArt, record } from '../journey.js';
 import { sparkle, setKidStars } from '../sky.js';
+import { ART as WART } from '../film/witness-art.js';
 import { sfx } from '../audio.js';
 
 // مشهد صغير حيّ خلف كل باب (رسم بالكود).
@@ -420,12 +421,70 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
   garden.querySelector('h3').textContent = VL.garden;
   garden.querySelector('p').textContent = lessons ? fill(VL.garden_n, { n: num(lessons) }) : VL.garden_none;
   valley.append(garden);
-  if (lessons > seen) {
-    store.set({ gardenSeen: lessons });
-    setTimeout(() => { walkTo('house', fill(VL.garden_new, { n: num(lessons - seen) })); }, 2600);
-  }
+  if (lessons > seen) store.set({ gardenSeen: lessons });
   paintValley();
-  setTimeout(() => walkTo(STATION_PLACE[nextStation(journeyToday())] || 'stories', VL.next), 1400);
+
+  // ——— (تجريبي) سِراج يعرف الطفل: يرحّب باسمه ويذكّره أين وقف ———
+  const kidName = gs.name || VL.hi_kid, lp = gs.lastPlace;
+  const whenOf = at => { const k = dayKey(new Date(at)), y = new Date(); y.setDate(y.getDate() - 1); return k === dayKey() ? VL.when_today : k === dayKey(y) ? VL.when_yday : VL.when_ago; };
+  const sayLong = (id, text, hash, ms = 7000) => {
+    walkTo(id, text); clearTimeout(bubTimer);
+    if (hash) { const b = html(`<button type="button" class="vl__bubgo"></button>`); b.textContent = VL.hi_go; b.addEventListener('click', e => { e.stopPropagation(); sfx.door(); id === 'stories' ? openNext(b) : go(hash, b); }); wbub.append(b); }
+    wbub.classList.toggle('has-go', !!hash);
+    bubTimer = setTimeout(() => wbub.classList.remove('is-on', 'has-go'), ms);
+  };
+  let hello;
+  if (lp && VPOS[lp.id]) {
+    const place = (t.doors.find(d => d.id === lp.id) || {}).title || '';
+    hello = lp.id === 'stories' && gs.lastStory
+      ? [lp.id, fill(VL.hi_story, { name: kidName, when: whenOf(lp.at), story: gs.lastStory })]
+      : [lp.id, fill(VL.hi_back, { name: kidName, when: whenOf(lp.at), place })];
+  } else hello = ['stories', fill(VL.hi_new, { name: kidName })];
+  setTimeout(() => sayLong(hello[0], hello[1], lp && VPOS[lp.id] ? `#/${lp.id}` : '', 7500), 1400);
+  if (lessons > seen) setTimeout(() => walkTo('house', fill(VL.garden_new, { n: num(lessons - seen) })), 9400);
+
+  // ——— (تجريبي) الشاهد يزور الوادي: آخر شاهد سمع الطفل حكايته يقف على الطريق ———
+  const world = valley.querySelector('.vl__world');
+  content('catalog').then(({ stories }) => {
+    const s = gs.lastStoryId && stories.find(x => x.id === gs.lastStoryId);
+    const a = s && WART[s.art]; if (!a) return;
+    const v = html(`<button type="button" class="vl-visitor" style="left:${(96 / 390) * 100}%;top:104px"><svg viewBox="0 0 200 200"></svg><span></span></button>`);
+    const svg = v.querySelector('svg'); svg.style.setProperty('--wt-skin', a.skin); svg.style.setProperty('--wt-ink', a.ink); svg.innerHTML = a.svg;
+    v.querySelector('span').textContent = fill(VL.visit, { w: s.witness });
+    v.setAttribute('aria-label', fill(VL.visit_aria, { w: s.witness }));
+    v.addEventListener('click', e => {
+      e.stopPropagation(); sfx.tap();
+      v.classList.remove('is-wave'); void v.offsetWidth; v.classList.add('is-wave');
+      sayLong('stories', fill(VL.visit_say, { w: s.witness, lesson: s.lesson }), '', 8000);
+    });
+    world.append(v);
+  }).catch(() => {});
+
+  // ——— (تجريبي) كنز الوادي اليومي: مكان مختلف كل يوم، وتلميحات بارد/دافئ/حار بلا علامات ———
+  // مواضع خارج الأماكن والشاهد الزائر (إحداثيات عرض 390)
+  const TR = [[120, 470], [330, 300], [100, 620], [270, 820], [375, 1080], [260, 1150], [60, 960], [170, 30], [200, 860], [370, 800]];
+  const dk = dayKey(), seed = [...dk].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const [tx, ty] = TR[seed % TR.length];
+  const trChip = html(`<p class="vl__hunt"></p>`); valley.querySelector('.vl__head').append(trChip);
+  const chest = html(`<div class="vl-chest" style="left:${(tx / 390) * 100}%;top:${ty}px" aria-hidden="true"><svg viewBox="0 0 64 56"><path d="M6 24h52v26a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="#a9652b"/><path d="M6 24h52v8H6z" fill="#8a4e1e"/><path class="vl-chest__lid" d="M6 24q0-18 26-18t26 18z" fill="#c47a35"/><rect x="28" y="20" width="8" height="12" rx="2" fill="#ffd77a"/><circle class="vl-chest__gem" cx="32" cy="14" r="7" fill="#7ee0ff"/></svg></div>`);
+  const paintHunt = () => { const got = gs.treasureDay === dk; trChip.textContent = got ? VL.tr_found : VL.tr_hunt; trChip.classList.toggle('is-got', got); chest.classList.toggle('is-open', got); };
+  world.append(chest); paintHunt();
+  world.addEventListener('click', e => {
+    if (gs.treasureDay === dk || e.target.closest('a, button, .vl-place')) return;
+    const r = world.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * 390, y = e.clientY - r.top, d = Math.hypot((x - tx) * 1.2, y - ty);
+    const hint = html(`<span class="vl-hint"></span>`); hint.style.left = `${(x / 390) * 100}%`; hint.style.top = `${y}px`;
+    if (d < 48) {
+      store.set({ treasureDay: dk, stars: store.state.stars + 1 }); paintHunt(); sfx.success();
+      sparkle(chest, { count: 26, power: 6 });
+      sayLong(STATION_PLACE[nextStation(journeyToday())] || 'stories', VL.tr_yay, '', 5000); return;
+    }
+    sfx.tap();
+    const lvl = d < 120 ? 'hot' : d < 250 ? 'warm' : 'cold';
+    hint.classList.add(`is-${lvl}`);
+    hint.textContent = lvl === 'cold' && Math.abs(y - ty) > 200 ? `${VL.tr_cold} ${y > ty ? VL.tr_up : VL.tr_down}` : VL[`tr_${lvl}`];
+    world.append(hint); setTimeout(() => hint.remove(), 1800);
+  });
   const paintQuests0 = paintQuests;
   paintQuests = () => { paintQuests0(); paintValley(); };
 

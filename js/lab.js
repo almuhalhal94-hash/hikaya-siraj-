@@ -138,7 +138,8 @@ export function initLab() {
   }, { passive: true, capture: true });
 
   // كل بداية صفحة: سجلّ، وأجواء المكان
-  new MutationObserver(() => { onRoute(); startAmb(document.body.dataset.route || 'home'); paintLabBtn(); })
+  const PLACE_IDS = new Set(['stories', 'quran', 'games', 'adhkar', 'salati', 'hadith', 'house']);
+  new MutationObserver(() => { const r = document.body.dataset.route; if (PLACE_IDS.has(r)) store.set({ lastPlace: { id: r, at: Date.now() } }); onRoute(); startAmb(document.body.dataset.route || 'home'); paintLabBtn(); })
     .observe(document.body, { attributes: true, attributeFilter: ['data-route'] });
   log('enter');
 
