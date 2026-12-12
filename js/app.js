@@ -5,6 +5,7 @@ import { pickKid } from './kids-pick.js';
 import { record as recordJourney } from './journey.js';
 import { initSky, initFx, setKidStars, sparkle } from './sky.js';
 import { initAlive } from './alive.js';
+import { initLab } from './lab.js';
 import { SIRAJ_SVG } from './siraj.js';
 import { sfx, setSound } from './audio.js';
 import home from './views/home.js';
@@ -15,7 +16,7 @@ const lazy = f => () => import(f).then(m => m.default);
 const routes = {
   '': async () => home, stories: lazy('./views/stories.js'), quran: lazy('./views/quran.js'), hadith: lazy('./views/hadith.js'),
   salati: lazy('./views/salati.js'), games: lazy('./views/games.js'), adhkar: lazy('./views/adhkar.js'), house: lazy('./views/house.js'),
-  parents: lazy('./views/parents.js'), kids: lazy('./views/kids.js')
+  parents: lazy('./views/parents.js'), kids: lazy('./views/kids.js'), lab: lazy('./views/lab.js')
 };
 
 const view = document.getElementById('view');
@@ -148,6 +149,7 @@ async function start() {
   initSky(document.getElementById('sky'));
   initFx(document.getElementById('fx'));
   initAlive();
+  initLab();
 
   const [ui, lines] = await Promise.all([content('ui'), content('siraj')]);
   ctx = { ui, lines, go, refreshChip };

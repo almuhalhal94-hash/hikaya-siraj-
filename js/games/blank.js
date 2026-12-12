@@ -32,7 +32,7 @@ export default function blank(board, api) {
     opts.textContent = '';
     shuffled([item.answer, ...item.wrong.slice(0, Math.max((level.options || 2) - 1, 1))]).forEach((word, k) => {
       const b = html(`<button class="bl__word" type="button" style="--i:${k}"></button>`);
-      b.textContent = word;
+      b.textContent = word; if (word === item.answer) b.dataset.ok = '1';
       b.addEventListener('click', () => answer(b, word === item.answer, gap));
       opts.append(b);
     });
@@ -44,6 +44,12 @@ export default function blank(board, api) {
       mistakes++; miss = true; streak = 0; streakEl.hidden = true;
       btn.disabled = true; btn.classList.add('is-wrong');
       api.oops();
+      // الخطأ لا يُخسّر: يخفت خيار خاطئ آخر ويتوهّج الصواب برفق (نسخة تجريبية)
+      setTimeout(() => {
+        const all = [...btn.parentNode.children];
+        all.filter(b => !b.disabled && b.dataset.ok !== '1').slice(0, 1).forEach(b => { b.disabled = true; b.classList.add('is-faded'); });
+        all.find(b => b.dataset.ok === '1')?.classList.add('is-hint');
+      }, 700);
       return;
     }
     busy = true; streak++;
@@ -59,7 +65,7 @@ export default function blank(board, api) {
     await wait(1100);
     if (!api.alive()) return;
     if (++r < rounds.length) { busy = false; show(); }
-    else api.win(mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);
+    else api.win(mistakes <= 1 ? 3 : 2);
   }
 
   board.append(root);

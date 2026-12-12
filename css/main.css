@@ -409,8 +409,8 @@ body.in-film .dock { display: none; }
 /* ——— وادي المغامرة (12 ديسمبر 2026): الرئيسية عالم يُستكشف لا قائمة مهام ——— */
 .home--valley .hm-next, .home--valley .hm-quests, .home--valley .hm-world { display: none; }
 .home.is-asking .vl { display: none; }
-.vl { position: relative; justify-self: stretch; margin-inline: calc(50% - 50vw); overflow: hidden; overflow: clip; color: #5a2a10;
-  background: linear-gradient(180deg, transparent 0, #ffb98966 70px, #ffc996 170px, #ffd9a8 300px, #f5c98d 640px, #ecb877 1000px, #e2a565 1300px, transparent 100%);
+.vl { position: relative; justify-self: stretch; margin-inline: calc(50% - 50vw); padding-bottom: 0; overflow: hidden; overflow: clip; color: #5a2a10;
+  background: linear-gradient(180deg, transparent 0, #ffb98966 70px, #ffc996 170px, #ffd9a8 300px, #f5c98d 640px, #ecb877 1000px, #e2a565 100%);
   animation: door-in .9s var(--ease-out) .2s backwards; }
 .vl__head { position: relative; z-index: 3; display: grid; justify-items: center; gap: 4px; padding: 80px 12px 8px; text-align: center; }
 .vl__head h2 { margin: 0; font-size: 1.7rem; font-weight: 800; color: #6b2e0e; }
@@ -453,3 +453,27 @@ body.in-film .dock { display: none; }
 .vl__bub::after { content: ''; position: absolute; bottom: -8px; left: 50%; margin-left: -8px; border: 8px solid transparent; border-top-color: #fff; border-bottom: 0; }
 .vl__bub.is-on { opacity: 1; scale: 1; }
 @media (min-width: 760px) { .vl__head { padding-top: 100px; } .vl-stone { width: 72px; } }
+
+/* ——— النسخة التجريبية: البستان، المساعدة، الأجواء، سجلّ التجربة ——— */
+.vg { position: relative; z-index: 3; margin: 0; padding: 26px max(12px, calc(50% - 280px)) 40px; background: linear-gradient(#e2a565, #e9d79c 22%, #cfe7a6 60%, #bfe0a0); border-radius: 0 0 44px 44px; text-align: center; color: #3d5a1e; }
+.vg h3 { margin: 0; font-size: 1.5rem; font-weight: 800; color: #2f5a17; }
+.vg p { margin: 2px 0 0; font-weight: 800; font-size: .95rem; color: #4f6f2a; }
+.vg__art { width: 100%; height: auto; display: block; overflow: visible; }
+.vg-p { transform-box: fill-box; transform-origin: 50% 100%; }
+.vg-p.is-new { animation: vg-grow 1s cubic-bezier(.34, 1.56, .64, 1) calc(1.6s + var(--d)) backwards; }
+@keyframes vg-grow { from { scale: 0; opacity: 0; } }
+.vg-b { animation: door-in .8s var(--ease-out) 1s backwards; }
+.is-hint { animation: lab-hint 1.4s ease-in-out infinite !important; box-shadow: 0 0 0 3px #ffd77a, 0 0 24px #ffd77a99 !important; }
+@keyframes lab-hint { 50% { scale: 1.05; } }
+.is-faded { opacity: .3; filter: grayscale(1); }
+.lab-amb { position: fixed; z-index: 60; inset-inline-start: 10px; bottom: calc(92px + var(--safe-b, 0px)); min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid rgba(255, 233, 168, .35); background: rgba(10, 22, 48, .75); color: #ffe9a8; font: 800 .8rem Tajawal, sans-serif; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+body:not([data-route="home"]) .lab-amb { bottom: calc(14px + var(--safe-b, 0px)); }
+.lab-link { position: fixed; z-index: 60; top: 70px; inset-inline: 0; margin: 0 auto; width: max-content; max-width: 92vw; padding: 10px 18px; border-radius: 18px; background: #1d6b5c; color: #fff; font-weight: 800; text-decoration: none; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
+.labp { width: min(100%, 680px); margin: 0 auto; padding: 16px 16px 120px; display: grid; gap: 12px; }
+.labp h1 { margin: 0; font-size: 1.8rem; } .labp h2 { margin: 10px 0 0; font-size: 1.2rem; color: var(--gold); }
+.labp__lead, .labp__empty { margin: 0; line-height: 1.6; opacity: .9; }
+.labp__hot { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 120, 90, .16); border: 1px solid rgba(255, 150, 120, .4); }
+.labp__row { display: grid; gap: 2px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .06); }
+.labp__row span, .labp__hot span { font-size: .92rem; opacity: .85; }
+.labp__feed { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-size: .92rem; line-height: 1.5; }
+.labp__btns { display: flex; gap: 10px; flex-wrap: wrap; }

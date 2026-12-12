@@ -382,6 +382,43 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
     if (story && nextStory) story.textContent = nextStory.title;
     walkTo(STATION_PLACE[nx] || 'stories');
   }
+
+  // ——— «بستان سراج» (نسخة تجريبية): كل درس يُنبت شيئًا، وبيت سراج يُبنى مرحلةً بعد مرحلة ———
+  const gs = store.state;
+  const lessons = (gs.completed || []).length + Object.values(gs.quran || {}).filter(x => x && (x.heard || x.hifz)).length
+    + Object.values(gs.games || {}).flat().filter(x => x > 0).length + Object.values(gs.salati?.days || {}).filter(d => d.length >= 5).length;
+  const seen = Math.min(gs.gardenSeen ?? 0, lessons);
+  const rnd = i => { const x = Math.sin(i * 91.7 + 13.1) * 43758.5; return x - Math.floor(x); };
+  const PLANT = [
+    (x, y) => `<g transform="translate(${x} ${y})"><path d="M0 0v-16" stroke="#3f9b5a" stroke-width="2.5"/><circle cy="-19" r="6" fill="#ff7096"/><circle cy="-19" r="2.4" fill="#ffe9a8"/></g>`,
+    (x, y) => `<g transform="translate(${x} ${y})"><path d="M0 0v-14" stroke="#3f9b5a" stroke-width="2.5"/><circle cy="-17" r="5.5" fill="#ffd166"/><circle cy="-17" r="2.2" fill="#c97b0a"/></g>`,
+    (x, y) => `<g transform="translate(${x} ${y})"><ellipse cy="-8" rx="13" ry="10" fill="#57cc99"/><ellipse cx="-4" cy="-11" rx="6" ry="4" fill="#80ed99"/></g>`,
+    (x, y) => `<g transform="translate(${x} ${y})"><path d="M-2 0q-2-18 2-34h3q-4 16-1 34z" fill="#8a5a2b"/><path d="M1-34Q-12-44-24-38q14-1 25 6zM1-34q12-12 22-6-12 0-21 8zM1-34q-10 4-16 16 10-8 17-12zM1-34q10 3 14 15-6-8-14-11z" fill="#3f9b5a"/></g>`,
+    (x, y) => `<g transform="translate(${x} ${y})"><path d="M-2 0v-14h4V0z" fill="#8a5a2b"/><circle cy="-22" r="12" fill="#6a9a4b"/><circle cx="-5" cy="-20" r="2" fill="#2b3a1a"/><circle cx="4" cy="-25" r="2" fill="#2b3a1a"/><circle cx="5" cy="-17" r="2" fill="#2b3a1a"/></g>`
+  ];
+  const plants = Array.from({ length: Math.min(lessons, 48) }, (_, i) => {
+    const x = 20 + rnd(i) * 350, y = 150 + rnd(i + 50) * 80;
+    return { y, svg: `<g class="vg-p${i >= seen ? ' is-new' : ''}" style="--d:${(i - seen) * 0.18}s">${PLANT[i % PLANT.length](x.toFixed(1), y.toFixed(1))}</g>` };
+  }).sort((a, b) => a.y - b.y).map(p => p.svg).join('');
+  const st = lessons >= 15 ? 4 : lessons >= 10 ? 3 : lessons >= 6 ? 2 : lessons >= 3 ? 1 : 0;
+  const house = `<g class="vg-house" transform="translate(150 70)">
+      ${st >= 1 ? '<rect class="vg-b" x="0" y="74" width="92" height="10" rx="3" fill="#b07a45"/>' : '<rect x="0" y="80" width="92" height="4" rx="2" fill="#c99a62" opacity=".6"/>'}
+      ${st >= 2 ? '<rect class="vg-b" x="6" y="30" width="80" height="46" fill="#f3d9b1"/><path class="vg-b" d="M6 44h80M6 60h80" stroke="#e2c28f" stroke-width="2"/>' : ''}
+      ${st >= 3 ? '<path class="vg-b" d="M36 76V56q10-12 20 0v20z" fill="#7a3b16"/><path class="vg-b" d="M66 52v-8q5-6 10 0v8z" fill="#ffd77a"/>' : ''}
+      ${st >= 4 ? '<path class="vg-b" d="M0 32h92l-8-14H8z" fill="#c9772a"/><path class="vg-b" d="M18 18v-8h56v8" fill="#e09f3e"/>' : ''}
+    </g>`;
+  const garden = html(`<section class="vg"><h3></h3><p></p>
+      <svg class="vg__art" viewBox="0 0 390 250" aria-hidden="true">
+        <ellipse cx="195" cy="200" rx="200" ry="56" fill="#9fcf6f"/><ellipse cx="195" cy="196" rx="180" ry="44" fill="#b8de85"/>
+        ${house}${plants}
+      </svg></section>`);
+  garden.querySelector('h3').textContent = VL.garden;
+  garden.querySelector('p').textContent = lessons ? fill(VL.garden_n, { n: num(lessons) }) : VL.garden_none;
+  valley.append(garden);
+  if (lessons > seen) {
+    store.set({ gardenSeen: lessons });
+    setTimeout(() => { walkTo('house', fill(VL.garden_new, { n: num(lessons - seen) })); }, 2600);
+  }
   paintValley();
   setTimeout(() => walkTo(STATION_PLACE[nextStation(journeyToday())] || 'stories', VL.next), 1400);
   const paintQuests0 = paintQuests;

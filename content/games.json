@@ -3725,7 +3725,7 @@
     {
       "mode": "pick",
       "options": 2,
-      "count": 5
+      "count": 4
     },
     {
       "mode": "pick",
@@ -11115,7 +11115,7 @@
   ],
   "blank_levels": [
     {
-      "count": 5,
+      "count": 4,
       "options": 2
     },
     {

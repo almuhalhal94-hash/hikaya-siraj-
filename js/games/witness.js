@@ -40,7 +40,7 @@ function choose(board, api) {
     opts.textContent = '';
     shuffled([item.answer, ...item.wrong.slice(0, Math.max((level.options || 2) - 1, 1))]).forEach((text, k) => {
       const b = html(`<button class="wt__opt" type="button" style="--i:${k}"></button>`);
-      b.textContent = text;
+      b.textContent = text; if (text === item.answer) b.dataset.ok = '1';
       b.addEventListener('click', () => answer(b, text === item.answer));
       opts.append(b);
     });
@@ -52,6 +52,12 @@ function choose(board, api) {
     if (!ok) {
       mistakes++; miss = true; btn.disabled = true; btn.classList.add('is-wrong');
       api.oops();
+      // الخطأ لا يُخسّر: يخفت خيار خاطئ آخر ويتوهّج الصواب برفق (نسخة تجريبية)
+      setTimeout(() => {
+        const all = [...btn.parentNode.children];
+        all.filter(b => !b.disabled && b.dataset.ok !== '1').slice(0, 1).forEach(b => { b.disabled = true; b.classList.add('is-faded'); });
+        all.find(b => b.dataset.ok === '1')?.classList.add('is-hint');
+      }, 700);
       return;
     }
     busy = true;
@@ -62,7 +68,7 @@ function choose(board, api) {
     if (!api.alive()) return;
     who.classList.remove('is-glow');
     if (++r < rounds.length) { busy = false; show(); }
-    else { dots.forEach(d => { d.classList.add('is-done'); d.classList.remove('is-now'); }); api.win(mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1); }
+    else { dots.forEach(d => { d.classList.add('is-done'); d.classList.remove('is-now'); }); api.win(mistakes <= 1 ? 3 : 2); }
   }
 
   board.append(root);
