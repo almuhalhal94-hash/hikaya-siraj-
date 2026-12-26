@@ -1123,3 +1123,10 @@ body.in-film .topbar, body.in-film #ground, body.in-film .moon { display: none; 
 .stage--img { background: radial-gradient(circle at 50% 80%, #24406e, #0f1d3a); }
 .stage--img img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .stage--thumb * { animation-play-state: paused !important; }
+
+/* تنبيه الحكاية التي لم يُسجَّل صوتها بعد */
+.card__mute { position: absolute; z-index: 2; top: 12px; inset-inline-end: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 16px; font-weight: 800; font-size: .85rem; color: var(--cream); background: rgba(5, 11, 28, .82); }
+.card__mute svg { width: 18px; height: 18px; flex: none; }
+.fcard__mute { display: flex; align-items: center; gap: 10px; max-width: 380px; margin: 0 auto; padding: 10px 14px; border-radius: 16px; text-align: start; font-size: 1rem; font-weight: 800; line-height: 1.6; color: var(--cream); background: rgba(5, 11, 28, .78); }
+.fcard__mute svg { width: 26px; height: 26px; flex: none; color: var(--gold); }
+.fcard--title > .fcard__mute { animation-delay: .95s; }
