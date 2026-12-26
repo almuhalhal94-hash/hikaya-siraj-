@@ -10,6 +10,7 @@ import { createWitness } from '../film/witness.js';
 
 const FALLBACK = { set: 'mountain', state: { time: 'night', cave: 'dim' }, camera: { from: [600, 430, 760], to: [610, 340, 520], dur: 16 }, fx: ['dust'] };
 const WORD_MS = 150;
+const MUTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const STAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3l6.2 13.400 14.600 1.700-10.800 10 2.900 14.400L24 35.300 11.100 42.500 14 28.100 3.200 18.100l14.600-1.700z" fill="#ffd77a" stroke="#fff4cf" stroke-width="2" stroke-linejoin="round"/></svg>';
 
 export default async function stories(el, ctx) {
@@ -69,6 +70,10 @@ function list(el, { ui, go }, all, lib) {
         const tag = a.querySelector('.card__tag');
         tag.textContent = done ? `★ ${t.done}` : it === nextUp ? t.next_up : t.new;
         tag.classList.toggle('is-done', done);
+        if (!s.voice) { // لا تعليق صوتي بعد (العلامة من catalog.json المولَّد من الملفات الفعلية)
+          const m = html(`<span class="card__mute">${MUTE}<span></span></span>`);
+          m.querySelector('span').textContent = t.no_voice_tag; a.append(m);
+        }
         li.classList.toggle('is-done', done); li.classList.toggle('is-next', it === nextUp);
         a.addEventListener('click', e => { e.preventDefault(); sfx.door(); go(a.getAttribute('href'), a, { img: a.querySelector('img')?.currentSrc, story: true }); });
         a.querySelector('img').addEventListener('error', e => { e.target.parentElement.outerHTML = thumbnail(spec); }, { once: true }); // حكاية بلا غلاف مصوَّر بعد
@@ -262,6 +267,10 @@ function player(el, { ui, lines, go }, story, dir, voice) {
     const wit = card.querySelector('.fcard__wit');
     if (who !== story.title && t.told_by) { const [pre, post = ''] = t.told_by.split('{w}'); const b = document.createElement('b'); b.textContent = who; wit.append(pre, b, post); } else wit.remove();
     card.querySelector('.fcard__hint').textContent = t.parent_hint;
+    if (!voice) {
+      const m = html(`<p class="fcard__mute">${MUTE}<span></span></p>`);
+      m.querySelector('span').textContent = t.no_voice; card.querySelector('.fcard__btns').before(m);
+    }
     const start = asParent => {
       parent = asParent; film.classList.toggle('film--parent', parent);
       if (!parent) narrator?.unlock(voice?.scenes?.[0]?.src);

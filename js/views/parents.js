@@ -32,7 +32,7 @@ const ART = {
   </svg>`
 };
 
-export default async function parents(el, { ui, go }) {
+export default async function parents(el, { ui, go, install }) {
   const t = ui.parents;
   const page = html(`
     <section class="page pa">
@@ -52,6 +52,7 @@ export default async function parents(el, { ui, go }) {
       </div>
       <div class="pa__replay"><button class="btn btn--ghost" type="button"></button></div>
       <article class="pa__card"><p class="pa__intro"></p><ul></ul></article>
+      <article class="pa__card pa__install" hidden><p class="pa__intro"></p><p class="pa__how"></p><button class="btn" type="button" hidden></button></article>
       <div class="pa__acts"><a class="btn" href="#/"></a><button class="btn btn--ghost" type="button"></button></div>
       <p class="pa__note" aria-live="polite"></p>
       <section class="pa__src"><h2></h2><p class="pa__src-intro"></p><ul class="pa__src-base"></ul><div class="pa__shelves"></div></section>
@@ -71,6 +72,23 @@ export default async function parents(el, { ui, go }) {
   $('.pa__acts a').textContent = t.start;
   $('.pa__acts button').textContent = t.share;
   $('.pa__credit').textContent = t.credit;
+
+  // إضافة سِراج إلى الشاشة الرئيسية: زر حيث يدعمه المتصفح، وخطوات مكتوبة في غيره، ولا شيء إن كان مثبَّتًا.
+  if (install && !install.installed) {
+    const box = $('.pa__install'), btn = box.querySelector('.btn'), how = box.querySelector('.pa__how'), n = t.install;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    box.hidden = false;
+    box.querySelector('.pa__intro').textContent = n.title;
+    how.textContent = install.event ? n.text : `${n.text} ${ios ? n.ios : n.other}`;
+    btn.textContent = n.btn; btn.hidden = !install.event;
+    btn.addEventListener('click', async () => {
+      sfx.tap(); btn.hidden = true;
+      const e = install.event; install.event = null;
+      e.prompt();
+      const { outcome } = await e.userChoice;
+      how.textContent = outcome === 'accepted' ? n.done : `${n.text} ${n.other}`;
+    });
+  }
 
   // نجوم الإعلان
   let stars = '';

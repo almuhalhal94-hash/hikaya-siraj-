@@ -278,6 +278,7 @@ def build(sid, raw, desc):
     data[sid] = entry
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('],"', '],\n"') + '\n')
     print(sid, [c['ms'] for c in entry['scenes']], 'ok')
+    subprocess.run([sys.executable, str(ROOT / 'tools/catalog_build.py')], check=True, cwd=ROOT)  # يرفع تنبيه «لا يوجد تعليق صوتي»
     for w in WARN:
         print('  للسماع:', w)
     rev = ROOT / 'tools/voice/review.json'

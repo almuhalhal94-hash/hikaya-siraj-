@@ -205,3 +205,5 @@ body[data-route="parents"] .db-tab--add { color: var(--pa-ink); border-style: da
   .fam-ask { grid-row: span 2; }
   .fam-share { grid-column: 1 / -1; }
 }
+
+.pa__install .btn { margin-top: 12px; min-height: 50px; font-size: 1.05rem; padding: 0 24px; }

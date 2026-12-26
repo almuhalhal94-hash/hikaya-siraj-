@@ -21,6 +21,10 @@ const routes = {
 const view = document.getElementById('view');
 const soundBtn = document.getElementById('soundBtn');
 const nameChip = document.getElementById('nameChip');
+// دعوة التثبيت يحفظها المتصفح هنا لتستعملها صفحة الأهالي بزرّها.
+const install = { event: null, installed: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); install.event = e; });
+addEventListener('appinstalled', () => { install.installed = true; install.event = null; });
 let ctx, cleanup, rendering = Promise.resolve();
 
 /** لون الطفل الحالي: يتوهّج به سِراج وشريط الأعلى، وعلامته بجانب اسمه. */
@@ -150,7 +154,7 @@ async function start() {
   initAlive();
 
   const [ui, lines] = await Promise.all([content('ui'), content('siraj')]);
-  ctx = { ui, lines, go, refreshChip };
+  ctx = { ui, lines, go, refreshChip, install };
 
   document.getElementById('brandName').textContent = ui.brand.name;
   document.querySelector('.brand').setAttribute('aria-label', ui.common.home);
@@ -170,6 +174,30 @@ async function start() {
   // بعد ظهور الصفحة: تجهيز بقية الأقسام في الخلفية فيكون فتحها فوريًّا
   const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
   idle(() => Object.values(routes).forEach(r => r().catch(() => {})));
+  if (location.hostname.endsWith('.github.io') || location.hostname === 'localhost') { offline(); freshen(); }
+}
+
+/** عامل الخدمة (sw.js): يفتح الموقع بلا إنترنت بعد أول زيارة، والشبكة أولًا فلا تبقى نسخة قديمة. */
+async function offline() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    await navigator.serviceWorker.register('sw.js');
+    const { active } = await navigator.serviceWorker.ready;
+    // ما حُمِّل قبل أن يعمل العامل يُرسل إليه ليحفظه (أول زيارة)
+    await wait(4000);
+    active.postMessage({ keep: [location.href.split('#')[0], ...performance.getEntriesByType('resource').map(r => r.name)] });
+  } catch { /* المتصفح لا يسمح: الموقع يعمل عاديًّا */ }
+}
+
+/** التطبيق المفتوح في الخلفية: إذا عاد إليه الطفل وقد نُشر تعديل، يُعاد تحميل الرئيسية وحدها (لا يقطع حكاية ولا لعبة). */
+async function freshen() {
+  const stamp = () => fetch('index.html', { method: 'HEAD', cache: 'no-store' }).then(r => r.ok && r.headers.get('last-modified')).catch(() => null);
+  const first = await stamp();
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden || !first) return;
+    const now = await stamp();
+    if (now && now !== first && document.body.dataset.route === 'home') location.reload();
+  });
 }
 
 start().catch(err => {
