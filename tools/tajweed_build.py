@@ -136,9 +136,13 @@ def colors(words, k, sounds, U, vanish, shown):
         if w == k: put(c, [min(x, len(shown) - 1) for x in chars])
     return res
 
+def row_forms(row, ws):
+    return [f for w, r in zip(ws, row) if w.startswith('فِر') for f in r[:3] if f]
+
 def build(n):
     idx = json.load(open(M / 'index.json'))['surahs'][n - 1]
     shown = json.load(open(M / f"t{idx['b']}.json"))[str(n)]['w']
+    assert not any('\u06e1' in w for ws in shown for w in ws), 'شغّل mushaf_build.py أولًا، ثم هذا، ثم mushaf_lines.py'
     A = [Aya(n, a + 1).get().uthmani.replace('بَعْدَ مَا', 'بَعْدَمَا').split(' ') if (n, a + 1) in ((2, 181), (8, 6), (13, 37)) else Aya(n, a + 1).get().uthmani.split(' ') for a in range(idx['c'])]
     flat = [(a, w) for a, ws in enumerate(A) for w in ws]
     W = [w for _, w in flat]
@@ -157,6 +161,8 @@ def build(n):
             row[vis[a][j]] = [C, 0 if S == C else S, 0 if B == C else B, col]
             i += 1
         out.append(row)
+    if n == 26: # «فِرْق» في الشعراء 63: في رائها الوجهان، فلا يُحكم على تفخيمها ولا ترقيقها
+        for form in row_forms(out[62], shown[62]): form[1] = [u for u in form[1] if not (u[0] in 'HR' and form[0][u[1]] == 'ر')]
     return n, out
 
 if __name__ == '__main__':

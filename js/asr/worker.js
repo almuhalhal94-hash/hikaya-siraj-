@@ -42,7 +42,7 @@ async function load({ url, total }) {
 onmessage = async ({ data }) => {
   try {
     if (data.type === 'load') { await load(data); postMessage({ type: 'ready' }); }
-    else if (data.type === 'begin') session.begin(data.words, data.at, data.before);
+    else if (data.type === 'begin') session.begin(data.words, data.at, data.before, data.pages);
     else if (data.type === 'seek') session.seek(data.at);
     else if (data.type === 'pcm') await session.push(data.x);
     else if (data.type === 'end') { await session.end(); if (data.id) postMessage({ type: 'flushed', id: data.id }); }

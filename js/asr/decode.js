@@ -15,9 +15,12 @@ export function decodeFrames(lp, tf, T, off = 0, skip = -Infinity) {
   const clamp = q => Math.max(0, Math.min(T, q));
   /** أعلى احتمال للصوت c بين إطاري الصوتين i وe */
   const peak = (c, i, e) => { const id = ID.get(c); let m = -Infinity; for (let q = clamp(fr[i] ?? T), z = clamp((fr[e] ?? T) + 1); q < z; q++) m = Math.max(m, lp[q * V + id]); return Math.exp(m); };
-  const taf = (i, e) => {
-    let H = 0, L = 0; for (let q = clamp(fr[i] - 3), z = clamp((fr[e] ?? T) + 1); q < z; q++) { H = Math.max(H, Math.exp(tf[q * 4 + 1]), Math.exp(tf[q * 4 + 3])); L = Math.max(L, Math.exp(tf[q * 4 + 2])); }
-    return [H, L];
-  };
+  // التفخيم: نبضة واحدة لكل حرف عند إطاره نفسه؛ وما ابتعد عنه لحرف مجاور
+  const spikes = new Map();
+  for (let q = 0; q < T; q++) {
+    let k = 0, v = -Infinity; for (let i = 0; i < 4; i++) if (tf[q * 4 + i] > v) { v = tf[q * 4 + i]; k = i; }
+    if (k) spikes.set(q, [k === 2 ? 'light' : 'heavy', Math.exp(v)]);
+  }
+  const taf = i => spikes.get(fr[i]) || spikes.get(fr[i] - 1) || null; // [light|heavy، الثقة]
   return { heard, p, t, fr, peak, taf };
 }

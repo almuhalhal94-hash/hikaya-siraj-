@@ -33,7 +33,7 @@ export function prepare(onProgress) {
 }
 
 /** يبدأ متابعة سورة: words [{d, k, u}]، at أول كلمة، before كلمات البسملة، on(نتيجة) */
-export function begin(words, at, before, on) { listenFn = on; worker.postMessage({ type: 'begin', words, at, before }); }
+export function begin(words, at, before, pages, on) { listenFn = on; worker.postMessage({ type: 'begin', words, at, before, pages }); }
 export const seek = at => worker?.postMessage({ type: 'seek', at });
 export function end() { listenFn = null; }
 const feed = x => worker?.postMessage({ type: 'pcm', x }, [x.buffer]);

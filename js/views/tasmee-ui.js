@@ -15,8 +15,8 @@ const HARAKA = { 'َ': 'fatha', 'ُ': 'damma', 'ِ': 'kasra' };
 
 /** ctx: {root, t, n, meta, text, ayahEl, focusAyah, sheet, start, stopAudio, mark, mine, flash, plainName} */
 export function tasmee(ctx) {
-  const { root, t, n, meta, text, ayahEl, focusAyah } = ctx;
-  let engine = null, listener = null, words = null, before = [], rules = null, from = 0, p = 0, top = 0, fixedAll = 0, on = false, listening = false, alive = true, fixMode = false, summed = false, blind = false, strict = true, toast = 0;
+  const { root, t, n, meta, text, ayahEl, focusAyah, leafs, pageOf, page } = ctx;
+  let engine = null, listener = null, words = null, before = [], rules = null, from = 0, p = 0, top = 0, fixedAll = 0, on = false, listening = false, alive = true, fixMode = false, summed = false, blind = false, strict = true, toast = 0, picked = false;
   const stats = { ok: 0, err: 0, miss: 0, tj: 0 };
   const wst = new Map();   // رقم الكلمة ← {s, letter, vowel}: آخر حكم على كل كلمة (والتصحيح يرفعه إلى صحيحة)
   const notes = new Map(); // رقم الكلمة المقروءة ← ملاحظات تجويدها [{c, k, w, got, want, letter}]
@@ -48,7 +48,8 @@ export function tasmee(ctx) {
   }
 
   // ——— الدخول: اختيار الطريقة (ومعه تحميل النموذج أول مرة بإذن)، ثم المايك ———
-  async function open(startAyah) {
+  /** picked: اختار القارئ الآية بنفسه، وإلا فهو حرّ يبدأ من أي آية في الصفحة المفتوحة */
+  async function open(startAyah, chosen = false) {
     if (on) return;
     const asr = await import('../asr/tasmee.js');
     if (!asr.supported()) { ctx.flash(t.rec_unsupported); return; }
@@ -59,8 +60,8 @@ export function tasmee(ctx) {
     try { await Promise.all([asr.prepare(), words || loadWords()]); } catch { ctx.flash(t.rec_fail); return; }
     ctx.stopAudio(); hush();
     on = true; root.classList.add('is-rec'); root.classList.toggle('is-blind', blind); panel.hidden = false; hint.hidden = !blind;
-    from = Math.max(0, words.findIndex(w => w.k === startAyah)); p = top = from;
-    engine.begin(words, from, from === 0 ? before : [], receive);
+    picked = chosen; from = Math.max(0, words.findIndex(w => w.k === startAyah)); p = top = from;
+    engine.begin(words, from, from === 0 ? before : [], leafs.map(k => words.findIndex(w => w.k >= k)), receive);
     focusAyah(startAyah); paintCount(); nowAyah();
     await listen();
   }
@@ -116,12 +117,19 @@ export function tasmee(ctx) {
   }
   orb.addEventListener('click', () => { sfx.tap(); listening ? pauseListen() : listen(); });
 
+  /** ينقل موضع التسميع إلى آية لمسها القارئ أو أول صفحة قلبها بنفسه */
+  function moveTo(k, chosen) {
+    if (!on) return;
+    const i = words.findIndex(w => w.k === k); if (i < 0) return;
+    picked = chosen; p = i; fixMode = false; engine.seek(i); toast = 0; nowAyah();
+  }
+
   let target = null;
   function nowAyah() {
     if (fixMode) { setSay(t.rec_fix_now); return; }
     const w = words[Math.min(p, words.length - 1)], el = ayahEl(w.k);
-    if (target !== el) { target?.classList.remove('is-target'); target = el; el.classList.add('is-target'); focusAyah(w.k); }
-    setSay(listening ? fill(t.rec_read, { a: num(w.k + 1) }) : t.rec_paused);
+    if (target !== el) { target?.classList.remove('is-target'); target = el; el.classList.add('is-target'); if (pageOf(w.k) >= page()) focusAyah(w.k); } // لا تُقلب الصفحة إلى الوراء وحدها أبدًا
+    setSay(!listening ? t.rec_paused : picked || wst.size ? fill(t.rec_read, { a: num(w.k + 1) }) : t.rec_free);
   }
 
   const elOf = i => ayahEl(words[i].k).querySelectorAll('.qr-w')[words[i].u];
@@ -133,8 +141,10 @@ export function tasmee(ctx) {
     if (m.lost) { setSay(fill(t.rec_lost, { a: num(words[Math.min(p, words.length - 1)].k + 1) }), 3000); return; }
     m.live.forEach(i => elOf(i).classList.add('is-said')); // تنكشف فورًا، والحكم بعد لحظة
     if (!m.words.length && !m.miss.length && !m.final) { if (m.live.length) follow(m.live[m.live.length - 1]); return; }
-    let fixed = 0; const fresh = [];
-    m.miss.forEach(i => { if (!wst.has(i)) { wst.set(i, { s: 'miss' }); paint(i); } });
+    let fixed = 0; const fresh = [], left = new Set(m.miss);
+    // وهو ينظر في المصحف يقرأ ما شاء: آية لم يقرأ منها شيئًا ليست خطأ، أما غيبًا فهي آية نسيها
+    if (!blind) [...new Set(m.miss.map(i => words[i].k))].forEach(k => { const all = words.flatMap((w, i) => w.k === k ? [i] : []); if (all.every(i => left.has(i))) all.forEach(i => left.delete(i)); });
+    left.forEach(i => { if (!wst.has(i)) { wst.set(i, { s: 'miss' }); paint(i); } });
     m.words.forEach(x => {
       const prev = wst.get(x.w), had = notes.get(x.w);
       if (x.ok) {
@@ -152,7 +162,7 @@ export function tasmee(ctx) {
     if (top >= words.length) { if (!stats.err && !stats.miss && !stats.tj) { finish(); return; } if (!fixMode) { fixMode = true; target?.classList.remove('is-target'); } }
     nowAyah();
   }
-  const follow = i => { if (words[i].k !== words[Math.min(p, words.length - 1)].k) focusAyah(words[i].k); };
+  const follow = i => { const { k } = words[i]; if (k !== words[Math.min(p, words.length - 1)].k && pageOf(k) >= page()) focusAyah(k); };
 
   function paint(i, fixed) {
     const el = elOf(i), s = wst.get(i)?.s; if (!el || !s) return;
@@ -169,7 +179,8 @@ export function tasmee(ctx) {
   // لمس كلمة عليها علامة: ما الخطأ، واسم الحكم، والصحيح بصوت العفاسي
   root.addEventListener('click', e => {
     if (!on) return;
-    const el = e.target.closest('.qr-w.is-err, .qr-w.is-miss, .qr-w.is-tj'); if (!el) return;
+    const el = e.target.closest('.qr-w.is-err, .qr-w.is-miss, .qr-w.is-tj');
+    if (!el) { const ay = e.target.closest('.qr-ayah'); if (ay) { e.stopPropagation(); sfx.tap(); moveTo(Number(ay.dataset.k), true); } return; } // لمس آية: التسميع من عندها
     e.stopPropagation();
     const k = Number(el.closest('.qr-ayah').dataset.k), u = [...ayahEl(k).querySelectorAll('.qr-w')].indexOf(el);
     openFix(words.findIndex(w => w.k === k && w.u === u));
@@ -246,5 +257,5 @@ export function tasmee(ctx) {
     if (on) finish();
   });
 
-  return { open, active: () => on, close: () => { alive = false; reset(); } };
+  return { open, active: () => on, turned: k => moveTo(k, false), close: () => { alive = false; reset(); } };
 }
