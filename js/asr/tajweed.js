@@ -1,6 +1,8 @@
 // منطق التسميع والتجويد (بلا نموذج ولا شاشة): يأخذ ما سمعه النموذج بأبجدية الأصوات، ويحاذيه مع الكلمات كما يجب أن تُنطق
 // (content/mushaf/h<b>.json)، ثم يحكم على كل كلمة وعلى كل حكم تجويد فيها.
 // فكرة قياس المد بزمن المد الطبيعي عند القارئ نفسه من مشروع HisnLabs tajweed-v2 (رخصة Apache-2.0).
+import { weigh } from './weigh.js';
+
 const LONG = 'اۥۦ', HAR = 'َُِ', NASAL = 'نمںو۾ي';
 const isV = c => LONG.includes(c) || HAR.includes(c);
 const SHORT_OF = { 'ا': 'َ', 'ۥ': 'ُ', 'ۦ': 'ِ' };
@@ -42,6 +44,9 @@ export function follow(heard, words, at, { fresh = true, lo: LO = 0, hi: HI = wo
   // العقد: كل شكل مختلف من كل كلمة سلسلة متتابعة
   const st = [], startOf = new Int32Array(NW * 4), lenOf = new Int32Array(NW * 4); let total = 0;
   for (let w = 0; w < NW; w++) { const F = forms(words[lo + w]); for (let f = 0; f < 4; f++) { startOf[w * 4 + f] = total; lenOf[w * 4 + f] = F[f].s.length; total += F[f].s.length + 1; st.push(F[f].s); } }
+  const opens = new Float64Array(NW + 1); for (let w = 0; w < NW; w++) opens[w + 1] = opens[w] + (words[lo + w].pre ? 1 : 0);
+  const headOf = new Int32Array(NW); for (let w = 1; w < NW; w++) headOf[w] = words[lo + w - 1].pre && !words[lo + w].pre ? w : headOf[w - 1]; // أول سورتها: الإعادة لا ترجع إلى سورة قبلها
+  // البسملة بين سورتين: تركها ليس بُعدًا
   const INF = 1e9, D = new Float64Array((n + 1) * total).fill(INF), P = new Int32Array((n + 1) * total).fill(-1);
   // P: رقم الخلية السابقة (i·total + عقدة)
   const enter = new Float64Array(NW * 2), enterP = new Int32Array(NW * 2); // أفضل دخول إلى الكلمة موصولة (0) أو مبتدأً بها (1)
@@ -49,7 +54,7 @@ export function follow(heard, words, at, { fresh = true, lo: LO = 0, hi: HI = wo
     const row = i * total, prv = row - total;
     enter.fill(INF); enterP.fill(-1);
     if (i === 0) for (let w = 0; w < NW; w++) {
-      const d = lo + w - at;
+      const at0 = Math.max(0, Math.min(NW, at - lo)), d = lo + w - at - (lo + w > at ? opens[w] - opens[at0] : 0);
       if (d < 0 && !fresh) continue;
       if (free) { enter[w * 2 + 1] = w === 0 || words[lo + w].k !== words[lo + w - 1].k ? 0 : 0.6; enter[w * 2 + 1] += Math.min(0.5, (d < 0 ? -d * 1.5 : d) * 0.004); continue; } // أي آية في الصفحة المفتوحة
       if (d > jump) continue;
@@ -66,7 +71,7 @@ export function follow(heard, words, at, { fresh = true, lo: LO = 0, hi: HI = wo
           if (!stop && v + 0.5 < enter[w * 2 + 1]) { enter[w * 2 + 1] = v + 0.5; enterP[w * 2 + 1] = e; }
         }
         // كلمة متروكة
-        const skip = Math.min(4, 1.2 + lenOf[(w - 1) * 4] * 0.45);
+        const skip = words[lo + w - 1].pre ? 0.05 : Math.min(4, 1.2 + lenOf[(w - 1) * 4] * 0.45);
         for (let k = 0; k < 2; k++) if (enter[(w - 1) * 2 + k] + skip < enter[w * 2 + k]) { enter[w * 2 + k] = enter[(w - 1) * 2 + k] + skip; enterP[w * 2 + k] = enterP[(w - 1) * 2 + k]; }
       }
       for (let f = 0; f < 4; f++) {
@@ -87,7 +92,7 @@ export function follow(heard, words, at, { fresh = true, lo: LO = 0, hi: HI = wo
       // إعادة من كلمة سابقة بعد وقف: يعود القارئ كلمات قليلة
       if (i) { const e1 = row + startOf[w * 4 + 1] + lenOf[w * 4 + 1], e3 = row + startOf[w * 4 + 3] + lenOf[w * 4 + 3], e = D[e1] <= D[e3] ? e1 : e3; ring.push([w, D[e], e]); }
     }
-    if (i) for (const [w, v, e] of ring) for (let b = Math.max(0, w - 9); b <= w; b++) { // الإعادة تُفتح في أول العقدة للخطوة التالية
+    if (i) for (const [w, v, e] of ring) for (let b = Math.max(0, w - 9, opens[w] ? headOf[w] : 0); b <= w; b++) { // الإعادة تُفتح في أول العقدة للخطوة التالية
       const c = v + 1.1; for (let f = 2; f < 4; f++) { const a = row + startOf[b * 4 + f]; if (c < D[a]) { D[a] = c; P[a] = e; } }
     }
   }
@@ -134,30 +139,24 @@ const seg = (v, a, b) => { // مدى المسموع المقابل لأصوات 
   return [l, l];
 };
 
-// اللحن الجلي: حركة مكان حركة، وحركة على ساكن، وشدّة متروكة، وحرف مكان حرف. لا يُحكم إلا إذا تيقّن النموذج مما سمع
-// ولم يسمع أثرًا للصحيح (got: ثقته بالمسموع، not: أعلى احتمال للصحيح في الموضع نفسه). الحدود مضبوطة على تسجيلات قرّاء يخطئون وعلى تلاوة العفاسي (انظر CLAUDE.md)
+// اللحن الجلي: حركة مكان حركة (weigh.js)، وحركة على ساكن، وشدّة متروكة، وحرف مكان حرف.
+// TILT: كم ترجح الحركة الأخرى حتى تُعدّ خطأ، وFAR: أبعد ما يكون الصوت عن الكلمة (بحركتها أو بالحركة التي سُمعت) وهي مقبولة وإن كتب النموذج بعض حروفها على غير وجهها.
+// الحدّان مضبوطان على قرّاء تعمّدوا الخطأ، وعلى قراءات متعلمين شهد لها مراجعون بأنها صحيحة، وعلى تلاوة العفاسي (انظر CLAUDE.md)
+export const LIMITS = { tilt: 0.5, far: 25, echo: 4, plain: 4 };
 const LONG_OF = { 'َ': 'ا', 'ُ': 'ۥ', 'ِ': 'ۦ' }, short = c => SHORT_OF[c] || c;
-const SURE = { got: 0.9, not: 0.03 }, STRICT = { got: 0.97, not: 0.005 }, HALF = { got: 0.6, not: 0.0005 };
-const swapLimit = (s, k, want, got) => {
+const more = ({ want, got, k }, s) => {
   const on = s[k - 1], next = s[k + 1];
-  if (want === 'ُ' && got === 'ِ' && next === 'ي') return null; // «الغُيوب»: تُسمع كسرة عند كثير ممن يقرؤها صحيحة، وهي قراءة متواترة لغير حفص
-  if (want === 'ِ' && got === 'َ' && on === 'ع') return { got: 0.995, not: 0.0005 }; // «عِلم»: العين تفتح الكسرة بعدها
-  if (want === 'ِ' && on === 'ء' && s[k - 2] === 'َ') return { ...SURE }; // «وَإِيّاك»: كسرة خفيّة بين فتحتين، فلا يكفي فيها نصف الثقة
-  return want === 'َ' && ((next === 'ي' && got === 'ِ') || (next === 'و' && got === 'ُ')) ? STRICT : SURE; // اللين: «عَليهم» و«قَوم»
+  if (want === 'ُ' && got === 'ِ' && (next === 'ي' || (on === 'ي' && s[k - 2] === 'ُ'))) return Infinity; // «الغُيوب»: تُسمع كسرة عند كثير ممن يقرؤها صحيحة، وهي قراءة متواترة لغير حفص
+  if (want === 'ِ' && got === 'َ' && on === 'ع') return 8; // «عِلم»: العين تفتح الكسرة بعدها
+  return want === 'َ' && ((next === 'ي' && got === 'ِ') || (next === 'و' && got === 'ُ')) ? 2 : 0; // اللين: «عَليهم» و«قَوم»
 };
 function clearMistake(v, S) {
   const { s, map } = v, H = S.heard, p = S.p, stop = v.f & 1;
   const odds = (c, i) => isV(c) ? Math.max(S.peak(short(c), i, i), S.peak(LONG_OF[short(c)], i, i)) : S.peak(c, i, i);
-  // قد تقع الحركة بين إطارين فتنقسم ثقته بينهما: يكفي نصفها ما دام لا أثر للصحيح ألبتة
-  const clear = (i, c, lim) => { const no = odds(c, i); return (p[i] >= lim.got && no <= lim.not) || (lim === SURE && p[i] >= HALF.got && no <= HALF.not); };
+  const clear = (i, c) => p[i] >= 0.9 && odds(c, i) <= 0.03;
   for (let k = 0; k < s.length; k++) {
     const c = s[k], i = map[k]; if (s[k - 1] === c || i < 0) continue;
-    const h = H[i], end = k === s.length - 1;
-    if (isV(c)) {
-      if (!isV(h) || short(h) === short(c)) continue;
-      const lim = swapLimit(s, k, short(c), short(h)); if (!lim || !clear(i, c, lim)) continue;
-      return { t: 'vowel', want: short(c), got: short(h), on: s[k - 1] || '', end, k, i };
-    }
+    const h = H[i]; if (isV(c)) continue;
     if (isV(h) || c === 'ڇ' || c === 'ۜ') continue;
     // الشدّة: حرف مشدّد بين حركتين سُمع خفيفًا، وزمنه زمن الحرف الواحد
     if (h === c && k && s[k + 1] === c && !'نم'.includes(c) && isV(s[k + 2] || '') && isV(H[i - 1] || '') && isV(H[i + 1] || '') && p[i] > 0.8 && S.t[i + 1] - S.t[i - 1] < 0.3) return { t: 'shadda', on: c, k, i };
@@ -166,7 +165,7 @@ function clearMistake(v, S) {
   for (const [j, i] of v.extra) { // حركة على ساكن
     const h = H[i], a = s[j - 1], b = s[j] === 'ڇ' && j === s.length - 1 ? '' : s[j]; if (!isV(h) || !a || isV(a) || (b && isV(b)) || !(p[i - 1] > 0.8) || isV(H[i - 1])) continue;
     if (!b && isV(tail)) { // آخرها متحرك في الوصل وقد وصلها بحركة أخرى: «الحمدَ لله»
-      if (short(h) === short(tail) || !clear(i, tail, SURE) || (v.final && 'قطبجدڇ'.includes(a))) continue; // نبرة القلقلة عند الوقف تشبه الحركة
+      if (short(h) === short(tail) || !clear(i, tail) || (v.final && 'قطبجدڇ'.includes(a))) continue; // نبرة القلقلة عند الوقف تشبه الحركة
       return { t: 'vowel', want: short(tail), got: short(h), on: a === 'ڇ' ? s[j - 2] : a, end: true, k: j - 1, i };
     }
     if ('قطبجدڇ'.includes(a) || p[i] < 0.95 || (b ? !(p[i + 1] > 0.8) : v.w === S.lastW)) continue;
@@ -177,6 +176,9 @@ function clearMistake(v, S) {
 
 /** هل قُرئت الكلمة صحيحة؟ near: تشبه الكلمة (للمتابعة)، ok: صحيحة بلا لحن جلي، fix: اللحن الجلي {t: vowel|sukun|open|shadda|letter, want, got, on: الحرف، end: آخر الكلمة}. S: {heard, p, t, peak} */
 export function wordState(v, S) {
+  // آخر الموقوف عليه بقلقلة: نبرتها تشبه الحركة فلا يُحكم على حركته إلا إن كانت بيّنة
+  const tail = v.s.at(-1), rest = v.final || (v.h1 < S.t.length && v.h1 > v.h0 && S.t[v.h1] - S.t[v.h1 - 1] > 0.45);
+  const w = weigh(v, S, (x, s) => x.end && rest && tail === s[x.k] && 'قطبجد'.includes(s[x.k - 1]) ? LIMITS.echo : more(x, s));
   let cons = 0, bad = 0, letter = null, twin = null;
   for (let k = 0; k < v.s.length; k++) {
     const c = v.s[k]; if (v.s[k - 1] === c || c === 'ڇ' || c === 'ۜ' || isV(c)) continue;
@@ -191,8 +193,10 @@ export function wordState(v, S) {
     if (near(h, c) && !'نںم۾'.includes(c) && S.p[i] > 0.97 && S.peak(c, i, i) < 0.005) twin ||= { want: c, got: h, i, k }; // حرف مكان حرف يشبهه: «الهمد» و«المستكيم»
   }
   for (const [, i] of v.extra) if (!isV(S.heard[i]) && S.heard[i] !== 'ڇ' && S.heard[i] !== S.heard[i - 1] && S.p[i] > 0.7) bad += 0.5;
-  const tol = cons <= 2 ? 0.5 : cons <= 4 ? 1 : 1.5, close = bad <= tol;
-  const clear = close ? clearMistake(v, S) || (twin && { t: 'letter', ...twin }) : null; // الكلمة أقرب إلى الصحة لكن فيها لحن جلي
+  const tol = cons <= 2 ? 0.5 : cons <= 4 ? 1 : 1.5, close = bad <= tol || w.gap - Math.max(0, w.r) <= LIMITS.far;
+  const said = () => { let i = v.map[w.k]; for (let k = w.k; i < 0 && k > 0;) i = v.map[--k]; return i < 0 ? Math.min(v.h0, S.heard.length - 1) : i; }; // موضع الحركة فيما سُمع
+  const swap = close && w.r > LIMITS.tilt + w.extra ? { t: 'vowel', want: w.want, got: w.got, on: v.s[w.k - 1] || '', end: w.end, k: w.k, i: said(), plain: w.r - w.extra > LIMITS.plain } : null;
+  const clear = swap || close ? swap || clearMistake(v, S) || (twin && { t: 'letter', ...twin }) : null; // الكلمة أقرب إلى الصحة لكن فيها لحن جلي
   return { ok: close && !clear, near: close, bad, cons, fix: clear || letter };
 }
 

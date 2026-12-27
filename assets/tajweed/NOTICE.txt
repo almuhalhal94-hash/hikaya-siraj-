@@ -1,4 +1,8 @@
-model.onnx: modified from "tajweed-v2" by HisnLabs (Apache License 2.0).
+stream2.onnx: modified from "tajweed-v2" by HisnLabs (Apache License 2.0).
 Changes (tools/tajweed_model.py): added the released tafkheem/tarqeeq head as a second output, and replaced the
 integer convolutions with DequantizeLinear + Conv so it runs in onnxruntime-web. License: https://www.apache.org/licenses/LICENSE-2.0
 Reference pronunciation built with quran-transcript (MIT).
+Fine-tuned further for this project (tools/tajweed_train.py) on:
+- RetaSy/quranic_audio_dataset, learners' recitations (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/); resampled, cut and mixed
+- fawazahmed0/quran-audio, reciters (CC0)
+with phoneme labels written by uabbas79/quran-phoneme-w2v-bert (MIT).

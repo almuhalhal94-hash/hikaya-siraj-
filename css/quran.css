@@ -145,6 +145,12 @@
 .qr-rec[hidden] { display: none; }
 .qr-rec__x { width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .08); color: var(--cream); cursor: pointer; display: grid; place-items: center; }
 .qr-rec__x svg { width: 18px; height: 18px; }
+.qr-rec__live { grid-column: 1 / -1; margin: 0; min-height: 2.7rem; padding: 2px 12px; border-radius: 16px; background: rgba(255, 255, 255, .06); display: flex; align-items: center; gap: .32em; overflow: hidden; white-space: nowrap; font-family: 'Uthmanic Hafs', 'Amiri Quran', 'Noto Naskh Arabic', serif; font-size: 1.5rem; line-height: 1.7; color: var(--cream); }
+.qr-rec__live bdi { flex: none; animation: qr-live .22s var(--ease-out) both; }
+.qr-rec__live .is-ok { color: #a9f5cf; } .qr-rec__live .is-err { color: #ff9d8f; text-decoration: underline wavy #ff7a68 2px; text-underline-offset: .3em; } .qr-rec__live .is-tj { color: #e3c2f7; }
+.qr-rec__live.is-raw { justify-content: center; font-family: inherit; font-size: 1.05rem; opacity: .75; }
+@keyframes qr-live { from { opacity: 0; translate: 10px 0; } }
+@media (prefers-reduced-motion: reduce) { .qr-rec__live bdi { animation: none; } }
 .qr-rec__orb { position: relative; width: 62px; aspect-ratio: 1; border: 0; border-radius: 50%; cursor: pointer; color: #08302b; background: radial-gradient(circle at 50% 34%, #e4fffa, var(--teal) 55%, #2f9d90); box-shadow: 0 5px 0 #23786e, 0 0 22px rgba(95, 214, 200, .45); display: grid; place-items: center; --lv: 0; }
 .qr-rec__orb svg { position: relative; z-index: 1; width: 28px; height: 28px; }
 .qr-rec__orb i { position: absolute; inset: -4px; border-radius: 50%; border: 3px solid rgba(95, 214, 200, .7); opacity: 0; scale: calc(1 + var(--lv) * .16); transition: scale .08s linear, opacity .2s; pointer-events: none; }
@@ -159,7 +165,7 @@
 .qr-rec__count em { font-style: normal; }
 .qr-rec__count .is-ok { color: #8ff0bf; } .qr-rec__count .is-err { color: #ff9d8f; } .qr-rec__count .is-miss { color: #ffc46b; }
 .qr-rec__done { white-space: nowrap; }
-.qr-ayah.is-target { background: rgba(40, 170, 155, .13); border-radius: 10px; box-shadow: 0 0 0 4px rgba(40, 170, 155, .13); }
+.qr-ayah.is-target, .qr-other.is-target { background: rgba(40, 170, 155, .13); border-radius: 10px; box-shadow: 0 0 0 4px rgba(40, 170, 155, .13); }
 .qr-w.is-ok { color: #0d7a48; }
 .qr-w.is-ok.is-fixed { background: rgba(13, 122, 72, .12); border-radius: 8px; box-shadow: inset 0 -2px 0 rgba(13, 122, 72, .55); }
 .qr-w.is-err { color: #b0261b; background: rgba(230, 70, 50, .14); box-shadow: inset 0 -3px 0 #e0483a; cursor: pointer; }
@@ -292,6 +298,7 @@
 .qr-pad { display: inline-block; height: 1px; }
 .qr-head { display: block; margin: .18em 0; text-align: center; text-align-last: center; font-size: .92em; line-height: 1.75; color: #5d4310; border: 1.5px solid #c9a24a; border-radius: 12px; background: linear-gradient(90deg, rgba(201, 162, 74, .12), rgba(201, 162, 74, .34), rgba(201, 162, 74, .12)); }
 .qr-other { opacity: .62; cursor: pointer; }
+.qr.is-rec .qr-other { opacity: 1; } /* في التسميع كل ما في الصفحة سواء */
 .qr-ayah { cursor: pointer; border-radius: 8px; transition: background .15s ease; }
 @media (hover: hover) { .qr-ayah:hover, .qr-other:hover { background: rgba(201, 162, 74, .28); } }
 .qr-pop { flex-wrap: wrap; justify-content: center; }
