@@ -5,7 +5,7 @@ import { MelStream } from './mel.js';
 import { decodeFrames } from './decode.js';
 import { follow, wordState, judge, pace, Tempo } from './tajweed.js';
 
-const RATE = 16000, STEP = 0.24, SETTLE = 0.7, LEAD = 0.4;
+const RATE = 16000, STEP = 0.24, SETTLE = 0.7, LEAD = 0.4, STUCK = 3.2;
 // الاستعاذة قبل القراءة (ليست من السورة): تُعرف فلا تُحسب خطأ
 const ISTIADHA = ['ءَعُۥۥذُ', 'بِللَااهِ', 'مِنَ', 'ششَيطَاانِ', 'ررَجِۦۦم'].map(s => ({ d: [[s, []], 0, 0], pre: true }));
 
@@ -34,11 +34,26 @@ export class Session {
     if (!this.fresh || this.sure || near.cost <= 0.8 + n * 0.12) { if (n >= 14) this.sure = true; return near; }
     if (n < 10 && !final) return { ...near, hold: true };
     const far = follow(heard, this.W, this.at, { free: true, lo: Math.max(lo, lo ? 0 : this.pre), hi, final });
-    if (far.visits.length > 1 && near.cost - far.cost >= 1.5 && far.cost <= 0.8 + n * (n >= 20 ? 0.17 : 0.12)) { if (n >= 18) { this.from = this.at; this.at = far.visits[0].w; this.sure = true; } return far; }
+    if (far.visits.length > 1 && near.cost - far.cost >= 1.5 && far.cost <= (this.torn ? 1.8 : 0.8) + n * (n >= 20 ? 0.17 : 0.12)) { if (n >= 18) { this.from = this.at; this.at = far.visits[0].w; this.sure = true; } return far; }
     if (near.cost <= 1 + n * 0.17) return near;
     return { ...near, hold: true };
   }
-  breath() { this.mel.reset(); this.mel.push(new Float32Array(LEAD * RATE)); this.off = -LEAD; this.skip = -1; this.done = this.told = -1; this.fresh = true; this.seen = 0; this.hits = 0; this.sure = false; this.from = undefined; }
+  breath() { this.mel.reset(); this.mel.push(new Float32Array(LEAD * RATE)); this.off = -LEAD; this.skip = -1; this.done = this.told = -1; this.fresh = true; this.seen = 0; this.hits = 0; this.sure = this.torn = false; this.from = undefined; this.good = 0; this.stuck = 0; }
+  /** مضت ثوانٍ قرأ فيها القارئ أصواتًا كثيرة ولم تتقدّم المتابعة (والمد الطويل صوت واحد فلا يُحسب تعثّرًا) */
+  lagging(S, now) {
+    if (now - this.good < STUCK) return false;
+    let n = 0; for (let i = 1; i < S.heard.length; i++) if (S.t[i] > this.good && S.heard[i] !== S.heard[i - 1]) n++;
+    return n >= 12 || now - this.off > 18;
+  }
+  /** تعثّرت المتابعة والقارئ ماضٍ في قراءته (أعاد من بعيد، أو انتقل، أو تكلّم): يُنسى ما مضى إلا آخر ثوانٍ، ويُبحث عن موضعه من جديد في الصفحة المفتوحة.
+   *  وبه لا يطول الصوت المنتظر أبدًا فلا يبطؤ الجهاز */
+  relocate(S, now) {
+    let i = 0; while (i < S.heard.length && S.t[i] < now - 2.6) i++;
+    const cut = i < S.heard.length ? S.t[i] - 0.05 : now - 0.4, f = Math.floor((cut - 0.5 - this.off) * 100);
+    if (f > 0) { this.mel.drop(f); this.off += f / 100; }
+    this.skip = this.done = cut; this.told = -1; this.fresh = this.torn = true; this.sure = false; this.from = undefined; this.hits = 0; this.good = now - 1; this.stuck++;
+    this.emit({ type: 'seeking', times: this.stuck, at: this.at - this.pre });
+  }
 
   push(x) { this.inbox?.push(x); return this.pump(); }
   /** سكت القارئ: يُحكم على ما بقي */
@@ -64,7 +79,9 @@ export class Session {
     if (gen !== this.gen) return;
     const ms = performance.now() - t0; this.cost = this.cost * 0.7 + 0.3 * ms / 1000 / (F / 100);
     const S = { ...decodeFrames(r.lp, r.tf, r.T, this.off, this.skip), words: W };
-    const { visits, hold } = this.locate(S.heard, final); if (hold && !final) return;
+    const found = this.locate(S.heard, final), { visits } = found;
+    let { hold } = found;
+    if (hold && !final) { if (this.lagging(S, now)) this.relocate(S, now); return; }
     const last = visits[visits.length - 1], n = visits.length;
     if (!last) { if (final) this.breath(); return; }
     let upto = n; // الكلمات التي استقرّ الحكم عليها
@@ -76,7 +93,9 @@ export class Session {
       while (upto < n - 1 && S.t[visits[upto].h1] < now - SETTLE) upto++;
     }
     const state = visits.map(v => wordState(v, S));
-    const settled = visits.slice(0, upto), good = state.filter((s, i) => i < upto && s.ok).length;
+    const settled = visits.slice(0, upto), good = state.filter((s, i) => i < upto && s.near).length;
+    // وقف والباقي كلمة أو كلمات من موضعه نفسه: قِصَر ما سُمع لا يجعلها مجهولة ما دام أكثرها يشبه المكتوب
+    if (hold && final && this.hits && good * 2 >= n && visits[0].w - this.told <= 1 && visits[0].w >= this.told) hold = false;
     this.hits += good;
     // كلام لا يشبه الموضع: لا يُحاسب عليه
     const lost = hold || !this.hits || (upto >= 3 && good < upto * 0.4);
@@ -85,10 +104,13 @@ export class Session {
     if (!lost) settled.forEach((v, i) => {
       const from = S.t[v.h0]; if (from < this.done - (v.w > this.told ? 0.5 : 0.02)) { prev = v.w; return; } // حُكم عليها من قبل (والزمن يتزحزح قليلًا بين قراءة وأخرى)
       if (prev !== null && v.w > prev + 1 && v.w - prev <= 13) for (let w = prev + 1; w < v.w; w++) if (!W[w].pre) miss.push(w - pre);
+      const cutIn = this.torn && this.told < 0; // أول كلمة بعد البحث عن الموضع: أولها مختلط بما قبلها
       prev = this.told = v.w; this.done = S.t[v.h1] ?? now;
       if (W[v.w].pre) return;
-      const s = state[i], notes = s.ok ? judge(v, S, this.tempo).map(x => ({ ...x, w: x.w - pre })).filter(x => x.w >= 0) : [];
-      out.push({ w: v.w - pre, ok: s.ok, letter: s.letter || null, vowel: s.vowel || null, notes });
+      const s = state[i], next = visits[i + 1];
+      if (!s.ok && (cutIn || (next && next.w !== v.w + 1))) return; // قطعها ليعيد أو ينتقل: آخرها مختلط بما بعدها فلا يُحكم عليها
+      const notes = s.ok ? judge(v, S, this.tempo).map(x => ({ ...x, w: x.w - pre })).filter(x => x.w >= 0) : [];
+      out.push({ w: v.w - pre, ok: s.ok, near: s.near, fix: s.fix, notes });
     });
     const live = lost && !final ? [] : visits.slice(upto).filter((v, i) => !v.partial && !W[v.w].pre && state[upto + i].ok).map(v => v.w - pre);
     if (final) {
@@ -98,11 +120,14 @@ export class Session {
       this.emit({ type: 'words', words: out, miss, live: [], at: this.at - pre, final, lost, ms });
       this.breath(); return;
     }
+    if (out.length || live.length || S.heard.length < 6) { this.good = now; if (out.length) this.stuck = 0; }
+    else if (this.lagging(S, now)) { this.relocate(S, now); return; }
     this.emit({ type: 'words', words: out, miss, live, at: (upto < n ? visits[upto].w : this.at) - pre, final, ms });
     // تخفيف: يُحذف ما حُكم عليه إن طال النَّفَس، بحسب سرعة الجهاز
-    const keep = Math.max(2.5, Math.min(8, 0.35 / this.cost));
+    // ويبقى قبل موضع القصّ ثانية أو أكثر: بلا سياق قبل الكلمة يُخطئ النموذج سماعها
+    const keep = Math.max(3.5, Math.min(8, 0.35 / this.cost)), ahead = Math.max(1, Math.min(2.5, 0.2 / this.cost));
     if (!lost && upto && now - Math.max(0, this.off) > keep) {
-      const cut = S.t[visits[upto].h0], f = Math.floor((cut - 0.5 - this.off) * 100);
+      const cut = S.t[visits[upto].h0], f = Math.floor((cut - ahead - this.off) * 100);
       if (f > 60) { mel.drop(f); this.off += f / 100; this.skip = cut - 0.03; this.at = visits[upto].w; this.fresh = false; this.done = cut; }
     } else if (now - this.off > 26) { this.at = visits[upto]?.w ?? this.at; this.breath(); }
   }

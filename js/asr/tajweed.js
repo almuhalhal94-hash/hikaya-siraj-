@@ -134,27 +134,63 @@ const seg = (v, a, b) => { // مدى المسموع المقابل لأصوات 
   return [l, l];
 };
 
-/** هل قُرئت الكلمة صحيحة؟ يقارن الحروف (بلا أطوال ولا غنن). S: {heard, p, t, taf} */
-export function wordState(v, S) {
-  let cons = 0, bad = 0, vowel = null, letter = null;
-  for (let k = 0; k < v.s.length; k++) {
-    const c = v.s[k]; if (v.s[k - 1] === c || c === 'ڇ' || c === 'ۜ') continue;
-    const i = v.map[k], h = i >= 0 ? S.heard[i] : '';
+// اللحن الجلي: حركة مكان حركة، وحركة على ساكن، وشدّة متروكة، وحرف مكان حرف. لا يُحكم إلا إذا تيقّن النموذج مما سمع
+// ولم يسمع أثرًا للصحيح (got: ثقته بالمسموع، not: أعلى احتمال للصحيح في الموضع نفسه). الحدود مضبوطة على تسجيلات قرّاء يخطئون وعلى تلاوة العفاسي (انظر CLAUDE.md)
+const LONG_OF = { 'َ': 'ا', 'ُ': 'ۥ', 'ِ': 'ۦ' }, short = c => SHORT_OF[c] || c;
+const SURE = { got: 0.9, not: 0.03 }, STRICT = { got: 0.97, not: 0.005 };
+const swapLimit = (s, k, want, got) => {
+  const on = s[k - 1], next = s[k + 1];
+  if (want === 'ُ' && got === 'ِ' && next === 'ي') return null; // «الغُيوب»: تُسمع كسرة عند كثير ممن يقرؤها صحيحة، وهي قراءة متواترة لغير حفص
+  if (want === 'ِ' && got === 'َ' && on === 'ع') return { got: 0.995, not: 0.0005 }; // «عِلم»: العين تفتح الكسرة بعدها
+  return want === 'َ' && ((next === 'ي' && got === 'ِ') || (next === 'و' && got === 'ُ')) ? STRICT : SURE; // اللين: «عَليهم» و«قَوم»
+};
+function clearMistake(v, S) {
+  const { s, map } = v, H = S.heard, p = S.p, stop = v.f & 1;
+  const odds = (c, i) => isV(c) ? Math.max(S.peak(short(c), i, i), S.peak(LONG_OF[short(c)], i, i)) : S.peak(c, i, i);
+  for (let k = 0; k < s.length; k++) {
+    const c = s[k], i = map[k]; if (s[k - 1] === c || i < 0) continue;
+    const h = H[i], end = k === s.length - 1;
     if (isV(c)) {
-      if (h && isV(h) && (SHORT_OF[h] || h) !== (SHORT_OF[c] || c) && S.p[i] > 0.85 && k < v.s.length - 1) vowel ||= { want: SHORT_OF[c] || c, got: SHORT_OF[h] || h, i, k };
-      continue;
+      if (!isV(h) || short(h) === short(c)) continue;
+      const lim = swapLimit(s, k, short(c), short(h)); if (!lim || p[i] < lim.got || odds(c, i) > lim.not) continue;
+      return { t: 'vowel', want: short(c), got: short(h), on: s[k - 1] || '', end, k, i };
     }
+    if (isV(h) || c === 'ڇ' || c === 'ۜ') continue;
+    // الشدّة: حرف مشدّد بين حركتين سُمع خفيفًا، وزمنه زمن الحرف الواحد
+    if (h === c && k && s[k + 1] === c && !'نم'.includes(c) && isV(s[k + 2] || '') && isV(H[i - 1] || '') && isV(H[i + 1] || '') && p[i] > 0.97 && S.t[i + 1] - S.t[i - 1] < 0.3) return { t: 'shadda', on: c, k, i };
+  }
+  const joined = stop ? forms(S.words[v.w])[v.f - 1].s : s, tail = joined[joined.length - 1];
+  for (const [j, i] of v.extra) { // حركة على ساكن
+    const h = H[i], a = s[j - 1], b = s[j] === 'ڇ' && j === s.length - 1 ? '' : s[j]; if (!isV(h) || !a || isV(a) || (b && isV(b)) || !(p[i - 1] > 0.8) || isV(H[i - 1])) continue;
+    if (!b && isV(tail)) { // آخرها متحرك في الوصل وقد وصلها بحركة أخرى: «الحمدَ لله»
+      if (short(h) === short(tail) || p[i] < SURE.got || odds(tail, i) > SURE.not || (v.final && 'قطبجدڇ'.includes(a))) continue; // نبرة القلقلة عند الوقف تشبه الحركة
+      return { t: 'vowel', want: short(tail), got: short(h), on: a === 'ڇ' ? s[j - 2] : a, end: true, k: j - 1, i };
+    }
+    if ('قطبجدڇ'.includes(a) || p[i] < 0.95 || (b ? !(p[i + 1] > 0.8) : v.w === S.lastW)) continue;
+    return { t: a === b ? 'open' : 'sukun', got: short(h), on: a, end: !b, k: j - 1, i };
+  }
+  return null;
+}
+
+/** هل قُرئت الكلمة صحيحة؟ near: تشبه الكلمة (للمتابعة)، ok: صحيحة بلا لحن جلي، fix: اللحن الجلي {t: vowel|sukun|open|shadda|letter, want, got, on: الحرف، end: آخر الكلمة}. S: {heard, p, t, peak} */
+export function wordState(v, S) {
+  let cons = 0, bad = 0, letter = null, twin = null;
+  for (let k = 0; k < v.s.length; k++) {
+    const c = v.s[k]; if (v.s[k - 1] === c || c === 'ڇ' || c === 'ۜ' || isV(c)) continue;
+    const i = v.map[k], h = i >= 0 ? S.heard[i] : '';
     cons++;
     if (!h) { // النون المدغمة، والهمزة، وآخر الكلمة تُسمع أحيانًا ضعيفة
       bad += 'نںم۾ءه'.includes(c) ? 0.5 : 1; continue;
     }
     if (h === c || (NASAL.includes(h) && 'نںم۾'.includes(c)) || (NASAL.includes(c) && 'نںم۾'.includes(h) && v.s[k + 1] === c)) continue;
     const sure = S.p[i] > 0.8; bad += sure ? 1 : 0.4;
-    if (sure && !isV(h)) letter ||= { want: c, got: h, i, k };
+    if (sure && !isV(h) && h !== 'ڇ') letter ||= { t: 'letter', want: c, got: h, i, k };
+    if (near(h, c) && !'نںم۾'.includes(c) && S.p[i] > 0.97 && S.peak(c, i, i) < 0.005) twin ||= { want: c, got: h, i, k }; // حرف مكان حرف يشبهه: «الهمد» و«المستكيم»
   }
   for (const [, i] of v.extra) if (!isV(S.heard[i]) && S.heard[i] !== 'ڇ' && S.heard[i] !== S.heard[i - 1] && S.p[i] > 0.7) bad += 0.5;
-  const tol = cons <= 2 ? 0.5 : cons <= 4 ? 1 : 1.5;
-  return { ok: bad <= tol, bad, cons, vowel, letter: letter && letter };
+  const tol = cons <= 2 ? 0.5 : cons <= 4 ? 1 : 1.5, close = bad <= tol;
+  const clear = close ? clearMistake(v, S) || (twin && { t: 'letter', ...twin }) : null; // الكلمة أقرب إلى الصحة لكن فيها لحن جلي
+  return { ok: close && !clear, near: close, bad, cons, fix: clear || letter };
 }
 
 /** سرعة القارئ: ثواني الحركة الواحدة من مدوده الطبيعية */
