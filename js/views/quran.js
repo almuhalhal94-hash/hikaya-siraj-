@@ -34,6 +34,14 @@ const why = t => blocked ? t.preview_block : navigator.onLine === false ? t.offl
 const prefs = () => ({ rid: 7, after: 'stop', ...store.state.qset });
 // qday: محطة «قرآني» في رحلة اليوم (سماع سورة كاملة أو حفظها أو تسميعها اليوم)
 function mark(n, patch) { store.set({ quran: { ...mine(), [n]: { ...mine()[n], ...patch } }, qday: dayKey() }); }
+/** ما في صفحة المصحف: [[السورة، من آية، إلى آية]…] */
+function onPage(index, pg) {
+  const [s, a] = index.pages[pg - 1], [s2, a2] = index.pages[pg] || [115, 1], out = [];
+  for (let m = s; m <= s2 && m <= 114; m++) { const from = m === s ? a : 1, to = m === s2 ? a2 - 1 : index.surahs[m - 1].c; if (to >= from) out.push([m, from, to]); }
+  return out;
+}
+const juzOf = (index, s, a) => index.juz.filter(([x, y]) => x < s || (x === s && y <= a)).length;
+let calm = false; // فُتحت الصفحة بالتقليب من سورة إلى سورة: لا تُعلَّم آية
 let autoplay = false; // انتقال تلقائي للسورة التالية عند «متابعة المصحف»
 
 export default async function quran(el, ctx) {
@@ -42,8 +50,11 @@ export default async function quran(el, ctx) {
   const n = Number(ctx.args[0]);
   const meta = index.surahs[n - 1];
   if (!meta) return hub(el, ctx, index, kids);
-  const { w: text, p: pages } = (await content(`mushaf/t${meta.b}`))[String(n)];
-  return surah(el, ctx, index, kids, meta, text, pages, Number(ctx.args[1]) || 1, ctx.args[2] === 'rec');
+  // السورة، وما يشاركها أول صفحاتها وآخرها من السور كما في مصحف المدينة
+  const near = [...onPage(index, meta.page), ...onPage(index, (await content(`mushaf/t${meta.b}`))[String(n)].p.at(-1))].map(x => x[0]).concat(n, n + 1).filter(m => m <= 114);
+  const suras = {};
+  await Promise.all([...new Set(near)].map(async m => { suras[m] = (await content(`mushaf/t${index.surahs[m - 1].b}`))[String(m)]; }));
+  return surah(el, ctx, index, kids, meta, suras, Number(ctx.args[1]) || 1, ctx.args[2] === 'rec');
 }
 
 // ——— الصفحة الأولى: تبويبان «سور الحفظ» و«المصحف كاملًا» ———
@@ -162,8 +173,8 @@ function hub(el, ctx, index, kids) {
 }
 
 // ——— صفحة السورة ———
-function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
-  const { ui, go } = ctx, t = ui.quran, n = meta.n, bism = n !== 1 && n !== 9;
+function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
+  const { ui, go } = ctx, t = ui.quran, n = meta.n, { w: text, p: pages } = suras[n], bism = n !== 1 && n !== 9;
   const local = kids.surahs.find(x => x.n === n); // قصار السور: ملفات العفاسي المحلية وتوقيتها
   const root = html(`
     <section class="page qr">
@@ -173,7 +184,7 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
         <p class="qr__meta"></p>
         <div class="qr__tools"><button class="qr__reciter" type="button"><span class="qr__reciter-dot"></span><span class="qr__reciter-name"></span></button><button class="qr__tasmee" type="button">${MIC}<span></span></button><button class="qr__colors" type="button" aria-pressed="false"><i></i><span></span></button></div>
       </header>
-      <article class="qr__mushaf" dir="rtl"><p class="qr__bism" hidden></p><div class="qr__text"></div></article>
+      <article class="qr__mushaf" dir="rtl"><div class="qr__text"></div></article>
       <nav class="qr-pager" hidden><button type="button" class="qr-pager__b" data-d="-1">${CHEVRON}<span></span></button><b class="qr-pager__at" aria-live="polite"></b><button type="button" class="qr-pager__b is-next" data-d="1"><span></span>${CHEVRON}</button><input type="range" class="qr-pager__range" min="0" step="1"></nav>
       <ul class="qr-legend" hidden></ul>
       <nav class="qr__nav"></nav>
@@ -181,6 +192,7 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
       <div class="qr-pop" role="toolbar" hidden>
         <button type="button" data-act="one">${ONE}<span></span></button>
         <button type="button" data-act="from">${FWD}<span></span></button>
+        <button type="button" data-act="rec">${MIC}<span></span></button>
         <button type="button" data-act="tafsir">${BOOK}<span></span></button>
       </div>
       <footer class="qr__bar">
@@ -197,31 +209,44 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
   $('h1').textContent = short(meta.name);
   $('.qr__meta').textContent = `${meta.type === 'm' ? t.makki : t.madani} · ${fill(meta.c > 10 ? t.ayahs_many : t.ayahs, { n: num(meta.c) })} · ${fill(t.juz, { n: num(meta.juz) })}`;
   const textEl = $('.qr__text'), play = $('.qr__play'), msg = $('.qr__msg'), pop = $('.qr-pop');
-  if (bism) $('.qr__bism').textContent = kids.bismillah.text;
   play.setAttribute('aria-label', t.play);
   pop.querySelector('[data-act="one"] span').textContent = t.act_one;
   pop.querySelector('[data-act="from"] span').textContent = t.act_from;
+  pop.querySelector('[data-act="rec"] span').textContent = t.act_rec;
   pop.querySelector('[data-act="tafsir"] span').textContent = t.act_tafsir;
   $('.qr__tafsir span').textContent = t.tafsir_surah;
 
-  // الآيات: كل كلمة span، وفي آخر كل آية رقمها في زخرفة. تُعرض صفحة واحدة من صفحات المصحف في كل مرة، وتُبنى عند فتحها.
-  const ayahEls = new Array(text.length), leaf = []; // leaf: [{pg: رقم صفحة المصحف، from: أول آية، el}]
+  // الصفحات والأسطر على مصحف المدينة (tools/mushaf_lines.py): كل كلمة span، وفي آخر كل آية رقمها. تُعرض صفحة واحدة وتُبنى عند فتحها.
+  // الصفحة كاملة كما في المصحف: إن كان فيها شيء من سورة أخرى ظهر معها، ولمسه يفتح سورته.
+  const ayahEls = new Array(text.length), leaf = []; // leaf: [{pg: رقم صفحة المصحف، from: أول آية، el، lines: كلمات كل سطر}]
   pages.forEach((pg, i) => { if (!leaf.length || leaf[leaf.length - 1].pg !== pg) leaf.push({ pg, from: i, el: null }); });
   const leafOf = i => { let x = 0; while (x + 1 < leaf.length && leaf[x + 1].from <= i) x++; return x; };
-  let shades = null, cur = -1; // shades: {h: خريطة الأحكام، rules، paint} حين تُختار ألوان التجويد
+  let shades = null, cur = -1, bismEl = null; // shades: {h: خريطة الأحكام، rules، paint} حين تُختار ألوان التجويد
   const dress = (x, i, u) => { const c = shades?.h[i]?.[u]?.[3]; if (c?.length) paintWord(x, text[i][u], c.filter(y => shades.paint.has(y[0])), shades.rules); else x.textContent = text[i][u]; };
-  const makeAyah = i => {
-    const span = document.createElement('span'); span.className = 'qr-ayah'; span.dataset.k = i;
-    text[i].forEach((w, u) => { const x = document.createElement('span'); x.className = 'qr-w'; dress(x, i, u); span.append(x, ' '); });
-    const end = document.createElement('span'); end.className = 'qr-end'; end.textContent = `۝${num(i + 1)}`;
-    span.append(end, ' ');
-    if (meta.sajda.includes(i + 1)) span.classList.add('is-sajda');
-    return ayahEls[i] = span;
+  const makeAyah = (m, i, lines) => {
+    const span = document.createElement('span'), S = suras[m], ws = S.w[i], row = S.l[i]; let ln = row[0];
+    span.className = m === n ? 'qr-ayah' : 'qr-other'; span.dataset.k = i; if (m !== n) span.dataset.s = m;
+    const put = (x, u) => { if (u && row.includes(u, 1)) { span.append(document.createElement('br')); ln++; } (lines[ln] ||= []).push(x); span.append(x, ' '); };
+    ws.forEach((w, u) => { const x = document.createElement('span'); x.className = 'qr-w'; if (m === n) dress(x, i, u); else x.textContent = w; put(x, u); });
+    const end = document.createElement('span'); end.className = 'qr-end'; end.textContent = num(i + 1); put(end, ws.length);
+    if (index.surahs[m - 1].sajda.includes(i + 1)) span.classList.add('is-sajda');
+    if (m === n) ayahEls[i] = span;
+    return span;
   };
+  const title = m => { const h = document.createElement('span'); h.className = 'qr-head'; h.textContent = short(index.surahs[m - 1].name); return h; };
   const build = x => {
     const L = leaf[x]; if (L.el) return;
-    const block = L.el = document.createElement('p'); block.className = 'qr-page';
-    for (let i = L.from, to = leaf[x + 1]?.from ?? text.length; i < to; i++) block.append(makeAyah(i));
+    const block = L.el = document.createElement('p'), lines = L.lines = {}; block.className = 'qr-page'; let ln = 0;
+    for (const [m, from, to] of onPage(index, L.pg)) {
+      if (from === 1) { // عنوان السورة والبسملة في سطريهما، وقد يكون العنوان وحده في آخر الصفحة السابقة
+        const at = suras[m].l[0][0];
+        if (at > 2 || m === 1 || m === 9) block.append(title(m));
+        if (m !== 1 && m !== 9) { const b = document.createElement('span'); b.className = 'qr__bism'; b.textContent = index.bism; block.append(b); if (m === n) bismEl = b; }
+        ln = 0;
+      }
+      for (let i = from - 1; i < to; i++) { const row = suras[m].l[i]; if (ln && row[0] !== ln) block.append(document.createElement('br')); block.append(makeAyah(m, i, lines)); ln = row[0] + row.length - 1; }
+    }
+    const next = index.pages[L.pg]; if (next && next[1] === 1 && next[0] !== 9 && suras[next[0]]?.l[0][0] === 2) block.append(title(next[0]));
     const no = document.createElement('span'); no.className = 'qr-page__no'; no.textContent = num(L.pg);
     block.append(no);
     const after = leaf.slice(x + 1).find(y => y.el); after ? textEl.insertBefore(block, after.el) : textEl.append(block);
@@ -229,15 +254,21 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
   const ayahEl = i => { build(leafOf(i)); return ayahEls[i]; };
   let alive = true;
 
-  // الخط يتّسع أو يصغر لتظهر الصفحة كاملة على الشاشة ما أمكن
+  // حجم الخط من أطول سطر، فتأخذ الأسطر عرض الصفحة كاملًا كالمصحف، والسطر القصير (آخر السورة) يتوسّط
   const fit = () => {
-    const el2 = leaf[cur]?.el; if (!el2?.isConnected) return;
-    const room = innerHeight - 200, top = Math.min(34, innerWidth * 0.085), low = Math.min(23, innerWidth * 0.055); let a = low, b = top;
-    for (let q = 0; q < 6; q++) { const m = (a + b) / 2; textEl.style.fontSize = `${m}px`; if (el2.offsetHeight > room) b = m; else a = m; }
-    textEl.style.fontSize = `${el2.offsetHeight > room ? low : a}px`;
+    const L = leaf[cur], box = L?.el; if (!box?.isConnected) return;
+    const room = $('.qr__mushaf').clientWidth - parseFloat(getComputedStyle($('.qr__mushaf')).paddingInlineStart) * 2;
+    box.querySelectorAll('.qr-pad').forEach(x => x.remove());
+    let size = 20, wide, max; // k: الصفحة تكبر قليلًا في انتقال الدخول، فيُصحَّح القياس
+    const measure = () => { textEl.style.fontSize = `${size}px`; const k = box.offsetWidth / (box.getBoundingClientRect().width || 1); wide = Object.values(L.lines).map(a => [a, (a[0].getBoundingClientRect().right - a[a.length - 1].getBoundingClientRect().left) * k]); max = Math.max(...wide.map(x => x[1])); };
+    box.classList.add('is-measure'); measure();
+    size = Math.min(size * (room - 2) / max, Math.max(innerWidth < 600 ? 28 : 33, (innerHeight - 190) / 15 / 1.9)); measure(); // العرض لا يكبر مع الحجم بنسبة تامة في كل متصفح، فيُقاس ثانية
+    if (max > room - 2) { size *= (room - 2) / max * 0.995; measure(); }
+    box.classList.remove('is-measure'); box.style.width = `${Math.min(max + 1, room)}px`;
+    wide.forEach(([a, x]) => { if (x > max * 0.82) return; const pad = (max - x) / 2 / size; [['before', a[0]], ['after', a[a.length - 1]]].forEach(([how, y]) => { const i = document.createElement('i'); i.className = 'qr-pad'; i.style.width = `${pad}em`; y[how](i); }); });
   };
   const pager = $('.qr-pager'), range = $('.qr-pager__range');
-  pager.hidden = leaf.length < 2; textEl.classList.toggle('is-leafed', leaf.length > 1); range.max = leaf.length - 1; range.hidden = leaf.length < 6; range.setAttribute('aria-label', t.page_go);
+  pager.hidden = false; range.max = leaf.length - 1; range.hidden = leaf.length < 6; range.setAttribute('aria-label', t.page_go);
   const [bPrev, bNext] = pager.querySelectorAll('.qr-pager__b');
   bPrev.querySelector('span').textContent = t.page_prev; bNext.querySelector('span').textContent = t.page_next;
   function showLeaf(x, dir = 0) {
@@ -246,12 +277,18 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
     leaf[cur]?.el.classList.remove('is-cur', 'from-next', 'from-prev');
     cur = x; leaf[x].el.classList.add('is-cur');
     if (dir) leaf[x].el.classList.add(dir > 0 ? 'from-next' : 'from-prev');
-    $('.qr__bism').hidden = !bism || x > 0;
-    pager.querySelector('.qr-pager__at').textContent = fill(t.page_at, { i: num(x + 1), n: num(leaf.length) });
-    range.value = x; bPrev.disabled = x === 0; bNext.disabled = x === leaf.length - 1;
+    pager.querySelector('.qr-pager__at').textContent = fill(t.page_at, { p: num(leaf[x].pg), j: num(juzOf(index, ...index.pages[leaf[x].pg - 1])) });
+    range.value = x; bPrev.disabled = leaf[x].pg === 1; bNext.disabled = leaf[x].pg === 604;
     hidePop(); fit();
   }
-  const turn = d => { const x = cur + d; if (!leaf[x]) return; showLeaf(x, d); store.set({ qlast: { n, a: leaf[x].from + 1 } }); $('.qr__mushaf').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const turn = d => {
+    const x = cur + d;
+    if (!leaf[x]) { // صفحة من سورة أخرى: المصحف متصل من أوله إلى آخره
+      const to = index.pages[leaf[cur].pg + d - 1]; if (!to || rec.active()) return;
+      calm = true; stop(); go(`#/quran/${to[0]}/${to[1]}`); return;
+    }
+    showLeaf(x, d); rec.turned(leaf[x].from); store.set({ qlast: { n, a: leaf[x].from + 1 } }); $('.qr__mushaf').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
   /** يفتح صفحة الآية ويجعلها ظاهرة */
   const focusAyah = (i, how = 'smooth') => {
     const x = leafOf(i); showLeaf(x, cur < 0 ? 0 : Math.sign(x - cur));
@@ -260,6 +297,7 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
   };
   pager.addEventListener('click', e => { const b = e.target.closest('.qr-pager__b'); if (b) { sfx.tap(); turn(Number(b.dataset.d)); } });
   range.addEventListener('input', () => showLeaf(Number(range.value)));
+  range.addEventListener('change', () => rec.turned(leaf[cur].from));
   // السحب كالمصحف: إلى اليمين للصفحة التالية، ومفاتيح الأسهم
   let sx = 0, sy = 0;
   textEl.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
@@ -352,14 +390,14 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
   function start(from, only = false) {
     hidePop();
     k = from; single = only; repLeft = rep; playing = true; play.innerHTML = PAUSE; play.setAttribute('aria-label', t.pause); msg.textContent = '';
-    if (bism && from === 0 && !only) { bismNow = true; $('.qr__bism').classList.add('is-now'); load(bismSrc()); }
+    if (bism && from === 0 && !only) { showLeaf(0); bismNow = true; bismEl.classList.add('is-now'); load(bismSrc()); }
     else playAyah();
   }
   function pause() { playing = false; audio.pause(); cancelAnimationFrame(raf); busy(false); play.innerHTML = PLAY; play.setAttribute('aria-label', t.play); }
   function stop() { pause(); audio.removeAttribute('src'); ahead.removeAttribute('src'); }
   audio.addEventListener('ended', async () => {
     if (!alive || !playing) return;
-    if (bismNow) { bismNow = false; $('.qr__bism').classList.remove('is-now'); playAyah(); return; }
+    if (bismNow) { bismNow = false; bismEl.classList.remove('is-now'); playAyah(); return; }
     if (--repLeft > 0) { await wait(500); if (playing) playAyah(); return; }
     if (!single && k < text.length - 1) { k++; repLeft = rep; await wait(120); if (playing) playAyah(); return; }
     pause(); clearMarks();
@@ -387,6 +425,8 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
   let sel = null;
   function hidePop() { pop.hidden = true; root.querySelector('.qr-ayah.is-sel')?.classList.remove('is-sel'); sel = null; }
   textEl.addEventListener('click', e => {
+    const other = e.target.closest('.qr-other');
+    if (other && !rec.active()) { calm = false; stop(); sfx.tap(); go(`#/quran/${other.dataset.s}/${Number(other.dataset.k) + 1}`); return; }
     const span = e.target.closest('.qr-ayah'); if (!span) return;
     if (hidden && !span.classList.contains('is-shown')) { span.classList.add('is-shown'); return; }
     const kk = Number(span.dataset.k);
@@ -404,6 +444,7 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
     const kk = sel;
     if (b.dataset.act === 'one') start(kk, true);
     else if (b.dataset.act === 'from') start(kk);
+    else if (b.dataset.act === 'rec') { hidePop(); msg.textContent = ''; rec.open(kk, true); }
     else { hidePop(); openTafsir(kk + 1); }
   });
   root.addEventListener('click', e => { if (!pop.hidden && !e.target.closest('.qr-ayah, .qr-pop')) hidePop(); });
@@ -456,7 +497,7 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
     const paint = () => {
       const [from, txt] = tafsirData[g], to = (tafsirData[g + 1]?.[0] ?? meta.c + 1) - 1;
       body.querySelector('h2').textContent = from === to ? fill(t.tafsir_one, { a: num(from), name: plain(meta.name) }) : fill(t.tafsir_many, { a: num(from), b: num(to), name: plain(meta.name) });
-      body.querySelector('.qr-tf__ayah').textContent = text.slice(from - 1, to).map((w, i) => `${w.join(' ')} ۝${num(from + i)}`).join(' ');
+      body.querySelector('.qr-tf__ayah').textContent = text.slice(from - 1, to).map((w, i) => `${w.join(' ')} ${num(from + i)}`).join(' ');
       box.replaceChildren();
       txt.split('\n').forEach(par => {
         const p = document.createElement('p');
@@ -482,11 +523,11 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
   $('.qr__tafsir').addEventListener('click', () => { sfx.tap(); openTafsir(1); });
 
   // سمّعني: يبدأ من الآية المختارة أو من أول السورة
-  const rec = tasmee({ root, t, n, meta, text, ayahEl, focusAyah, mark, mine, plainName: plain(meta.name),
+  const rec = tasmee({ root, t, n, meta, text, leafs: leaf.map(x => x.from), pageOf: leafOf, page: () => cur, ayahEl, focusAyah, mark, mine, plainName: plain(meta.name),
     sheet: (body, onClose) => sheet(root, body, t.close, onClose), start: (kk, only) => start(kk, only), stopAudio: stop,
     flash: s => { msg.textContent = s; } });
   $('.qr__tasmee span').textContent = t.rec_btn;
-  $('.qr__tasmee').addEventListener('click', () => { sfx.tap(); const from = sel ?? leaf[cur].from; hidePop(); msg.textContent = ''; rec.open(from); });
+  $('.qr__tasmee').addEventListener('click', () => { sfx.tap(); const picked = sel !== null, from = sel ?? leaf[cur].from; hidePop(); msg.textContent = ''; rec.open(from, picked); });
 
   // الحفظ (نجمة أول مرة)
   const done = $('.qr__done');
@@ -505,8 +546,10 @@ function surah(el, ctx, index, kids, meta, text, pages, startAyah, recNow) {
   el.append(root);
   const here = Math.min(startAyah, text.length) - 1;
   showLeaf(leafOf(here));
-  if (startAyah > 1) requestAnimationFrame(() => { focusAyah(here, 'jump'); const x = ayahEl(here); x.classList.add('is-here'); setTimeout(() => x.classList.remove('is-here'), 2400); });
-  if (recNow) setTimeout(() => alive && rec.open(here), 400);
+  document.fonts.load("24px 'Uthmanic Hafs'", index.bism).then(() => { if (alive) fit(); }, () => {});
+  const quiet = calm; calm = false;
+  if (startAyah > 1 && !quiet) requestAnimationFrame(() => { focusAyah(here, 'jump'); const x = ayahEl(here); x.classList.add('is-here'); setTimeout(() => x.classList.remove('is-here'), 2400); });
+  if (recNow) setTimeout(() => alive && rec.open(here, true), 400);
   if (autoplay) { autoplay = false; setTimeout(() => alive && start(0), 500); }
   return () => { alive = false; document.removeEventListener('keydown', keys); removeEventListener('resize', refit); stop(); rec.close(); sheets.forEach(c => c()); };
 }

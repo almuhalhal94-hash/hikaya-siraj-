@@ -33,10 +33,11 @@ export function forms(w) {
 }
 
 /** محاذاة المسموع مع النص من موضع القارئ.
- *  heard: نص الأصوات، words: كل الكلمات {d}، at: الكلمة المنتظرة، fresh: بداية نَفَس جديد، back/ahead: كم كلمة قبله وبعده يجوز البدء منها
+ *  heard: نص الأصوات، words: كل الكلمات {d}، at: الكلمة المنتظرة، fresh: بداية نَفَس جديد، lo/hi: حدود الصفحة المفتوحة فلا يخرج منها،
+ *  back/jump: كم كلمة قبله وبعده يجوز أن يبدأ منها النَّفَس، free: يبدأ من أي آية في الحدود بلا تفضيل
  *  يعيد زيارات الكلمات بالترتيب: [{w, f, map}] وmap[i] = رقم الصوت المسموع المقابل لصوت النص i أو -1، وextra: أصوات زائدة */
-export function follow(heard, words, at, { fresh = true, back = 40, ahead = 45, final = false } = {}) {
-  const lo = Math.max(0, at - back), hi = Math.min(words.length, at + ahead), n = heard.length, NW = hi - lo;
+export function follow(heard, words, at, { fresh = true, lo: LO = 0, hi: HI = words.length, back = 12, ahead = 45, jump = 5, free = false, final = false } = {}) {
+  const lo = free ? LO : Math.max(LO, at - back), hi = Math.min(HI, free ? HI : at + ahead), n = heard.length, NW = hi - lo;
   if (!n || NW <= 0) return { visits: [], cost: 0 };
   // العقد: كل شكل مختلف من كل كلمة سلسلة متتابعة
   const st = [], startOf = new Int32Array(NW * 4), lenOf = new Int32Array(NW * 4); let total = 0;
@@ -49,7 +50,9 @@ export function follow(heard, words, at, { fresh = true, back = 40, ahead = 45, 
     enter.fill(INF); enterP.fill(-1);
     if (i === 0) for (let w = 0; w < NW; w++) {
       const d = lo + w - at;
-      if (d <= 0 && d < 0 && !fresh) continue;
+      if (d < 0 && !fresh) continue;
+      if (free) { enter[w * 2 + 1] = w === 0 || words[lo + w].k !== words[lo + w - 1].k ? 0 : 0.6; enter[w * 2 + 1] += Math.min(0.5, (d < 0 ? -d * 1.5 : d) * 0.004); continue; } // أي آية في الصفحة المفتوحة
+      if (d > jump) continue;
       const c = d === 0 ? 0 : d < 0 ? 0.8 + Math.min(1.2, -d * 0.04) : 3 + Math.min(4, d * 0.12);
       enter[w * 2 + 1] = c + (fresh ? 0 : 0.2); if (!fresh || d === 0) enter[w * 2] = c + (fresh ? 0.3 : 0);
     }
@@ -178,8 +181,14 @@ export function judge(v, S, tempo, opt = {}) {
   const U = forms(S.words[v.w])[v.f].u, H = S.heard, out = [], min = opt.min ?? 0.35;
   const sure = (a, b, m = min) => { let x = 1; for (let i = Math.max(0, a); i < Math.min(H.length, b); i++) x = Math.min(x, S.p[i]); return x >= m; };
   const add = (c, k, u, extra = {}) => out.push({ c, k, w: v.w - (u[3] || 0), ...extra });
-  // زمن الغنة قصير؟ من أول الغنة إلى الحرف بعدها، بالثواني وبحركة القارئ معًا
-  const hold = (i, e) => { if (e >= H.length || i >= e) return false; const d = S.t[e] - S.t[i], q = tempo.unit; return d < (opt.ghunnah ?? 0.5) && (!q || d / q < (opt.ratio ?? 2.8)); };
+  // زمن الحكم من أول الحرف الذي قبله (بحركته) إلى الحرف الذي بعده: أثبت من عدّ الرموز. الحدود مضبوطة على أحكام بشرية (انظر CLAUDE.md)
+  const span = (i, e) => { let s = i; if (s && HAR.includes(H[s - 1])) s--; if (s && s <= i && !isV(H[s - 1])) s--; return S.t[e] - S.t[s]; };
+  const brief = (i, e, sec, beats, bare = false) => { if (e >= H.length || (i >= e && !bare)) return false; const d = span(i, e), q = tempo.unit; return d < sec && (!q || d / q < beats); };
+  const hold = (i, e) => brief(i, e, opt.gs ?? 0.62, opt.gr ?? 3.4), hide = (i, e, bare) => brief(i, e, opt.ks ?? 0.72, opt.kr ?? 5, bare);
+  // التفخيم والترقيق: يُحكم عند ثقة النموذج، ولا يُحكم على أول النَّفَس فهو يُسمع ضعيفًا
+  const heavy = [], weigh = (k, want, u) => { const i = v.map[k], h = i >= 1 && H[i] === v.s[k] && S.taf && S.taf(i); if (h && h[0] !== want && h[1] > (opt.taf ?? 0.95)) add(want === 'heavy' ? 'H' : 'R', want === 'heavy' ? 'light' : 'heavy', u, { letter: v.s[k] }); };
+  // حُذفت الغنة كلها: لا نون ولا ميم، والحرف التالي قريب
+  const gone = (b, lo) => { const e = b < v.s.length ? v.map[b] : v.h1; return e >= lo && !/[نمں۾]/.test(H.slice(lo, e + 1)) && hide(lo, e, true); };
   const near0 = v.map.findIndex(i => i >= 0);
   for (const u of U) {
     const [c, a, b] = u, g = v.s[a]; let [x, y] = seg(v, a, b); const tail = b >= v.s.length;
@@ -197,7 +206,8 @@ export function judge(v, S, tempo, opt = {}) {
       if (n >= 4 && !tc) got = ALLOW[c].includes(6) ? 6 : 4;
       const okd = ALLOW[c], close = okd.reduce((p, q) => Math.abs(q - got) < Math.abs(p - got) ? q : p);
       if (c === 'l') { if (n <= 3) add(c, 'short', u, { got: n, want: 6 }); else if (tc && tc < 4.6) add(c, 'short', u, { got: 4, want: 6 }); }
-      else if (c === 'n') { if (n >= 4 && tc > 4.4 && sure(s, e, 0.5)) add(c, 'long', u, { got: Math.min(6, Math.round(tc / 2) * 2), want: 2 }); }
+      else if (c === 'n') { if (n >= 4 && (tc ? tc > (opt.nl ?? 4.4) : sec > (opt.ns ?? 0.85)) && sure(s, e, 0.5)) add(c, 'long', u, { got: tc ? Math.min(6, Math.round(tc / 2) * 2) : 4, want: 2 }); }
+      else if ((c === 'm' || c === 't') && brief(s, e, opt.ms ?? 1, opt.mr ?? 6.5)) add(c, 'short', u, { got: Math.min(3, Math.max(2, Math.round(tc) || n)), want: 4 });
       else if (Math.abs(got - close) > 1 || (c === 't' && n <= 2)) add(c, got < close ? 'short' : 'long', u, { got, want: WANT[c] });
       else if (c === 'm' && n <= 2 && opt.strict !== false) add(c, 'short', u, { got: n, want: 4, soft: true }); // القصر وجه جائز من طيبة النشر: تنبيه لا خطأ
       continue;
@@ -207,19 +217,20 @@ export function judge(v, S, tempo, opt = {}) {
       const i = v.map[a - 1] ?? -1;
       if (i >= 0 && H.slice(i, i + 3).includes('ڇ')) continue;
       const lo = i >= 0 ? i : Math.max(v.h0, y - 1), hi = i >= 0 ? i + 2 : y + 1; // حرف القلقلة بلا نبرة يُسمع أحيانًا حرفًا آخر أو لا يُسمع
-      if (S.peak('ڇ', lo, hi) < 0.12 && (i < 0 ? tail : sure(i, i + 1, 0.6))) add(c, 'none', u, { letter: v.s[a - 1] });
+      if (S.peak('ڇ', lo, hi) < (opt.q ?? 0.3) && (i < 0 ? tail : (v.final && tail) || sure(i, i + 1, 0.6))) add(c, 'none', u, { letter: v.s[a - 1] });
     } else if (c === 'k') {
       const lo = (v.map[a - 1] ?? -1) >= 0 ? v.map[a - 1] + 1 : x, z = H.slice(lo, Math.max(lo, y) + 1), i = z.search(/[نم]/), n = (z.match(/ں/g) || []).length;
       if (!n && i >= 0 && sure(lo + i, lo + i + 1, 0.6)) add(c, 'izhar', u);
-      else if (hold(lo, y)) add(c, 'short', u);
+      else if (n ? hide(lo, y) : lo > 0 && (v.map[b] >= 0 ? hide(lo, v.map[b], true) : gone(b, lo))) add(c, 'short', u); // ومنه حذف النون كلها: «أَتَ» في «أنتَ»
     } else if (c === 'q' || c === 's') {
       const lo = Math.max(0, x - 1), z = H.slice(lo, y + 1), i = z.search(/[نم]/);
       if (!z.includes('۾') && i >= 0 && sure(lo + i, lo + i + 1, 0.6) && (z[i] === 'ن' || hold(lo + i, y))) add(c, z[i] === 'ن' ? 'izhar' : 'short', u);
+      else if (z.includes('۾') ? hold(H.indexOf('۾', lo), H.lastIndexOf('۾', y) + 1) : i < 0 && v.map[a - 1] >= 0 && gone(b, v.map[a - 1] + 1)) add(c, 'short', u);
     } else if (c === 'g' || c === 'i' || c === 'y') {
       const [n, s, e] = run(H, x - 1, y + 1, g);
       const nun = c === 'i' && g !== 'ن' && n && H[s - 1] === 'ن'; // نون ظاهرة قبل الحرف مباشرة
       if (nun) { if (sure(s - 1, s, 0.6)) add(c, 'izhar', u, { letter: g }); }
-      else if (n && n <= 3 && e < H.length && hold(s, e)) add(c, 'short', u);
+      else if (n && e < H.length && hold(s, e)) add(c, 'short', u);
     } else if (c === 'j') {
       const [n, s] = run(H, x - 1, y + 1, g); if (n && H[s - 1] === 'ن' && sure(s - 1, s, 0.6)) add(c, 'izhar', u, { letter: g });
     } else if (c === 'z') {
@@ -227,15 +238,19 @@ export function judge(v, S, tempo, opt = {}) {
     } else if (c === 'S') {
       const [n, s, e] = run(H, x, y, g); if (n === 1 && a !== near0 && sure(s - 1, e + 1, 0.85)) add(c, 'none', u, { letter: g });
     } else if ((c === 'H' || c === 'R') && S.taf) {
-      const i = v.map[a]; if (i === undefined || i < 1 || /* أول النَّفَس يُسمع ضعيفًا */ H[i] !== g || !sure(i, i + 1, 0.6)) continue;
-      const [heavy, light] = S.taf(i, Math.max(i + 1, y)); // ثقة النموذج في التفخيم والترقيق عند الحرف
-      if (c === 'H' ? light > 0.9 && heavy < 0.05 : heavy > 0.9 && light < 0.05) add(c, c === 'H' ? 'light' : 'heavy', u, { letter: g });
+      heavy.push(a); weigh(a, c === 'H' ? 'heavy' : 'light', u);
     }
   }
+  // بقية الحروف مرقّقة دائمًا
+  for (let k = 0; k < v.s.length; k++) if ('بتثجحدذزسشعفكه'.includes(v.s[k]) && v.s[k - 1] !== v.s[k] && !heavy.includes(k)) weigh(k, 'light', ['R', k, k + 1]);
   // وصل بعد مد منفصل وقُرئ حركتين كأنه وقف: لا سكتة بعده
   if ((v.f === 1 || v.f === 3) && !v.final) {
     const m = forms(S.words[v.w])[v.f - 1].u.find(u => u[0] === 'm' && u[2] >= forms(S.words[v.w])[v.f - 1].s.length), g = v.s[v.s.length - 1];
-    if (m && 'اۥۦ'.includes(g)) { const [n, s, e] = run(H, v.h0, v.h1 + 1, g); if (n && n <= 3 && e < H.length && S.t[e] - S.t[s] < Math.max(0.6, (tempo.unit || 0.2) * 3.2)) add('m', 'short', m, { got: 2, want: 4, soft: true }); }
+    if (m && 'اۥۦ'.includes(g)) {
+      const k = v.s.indexOf(g, v.s.length - 2), i = v.map[k - 1] ?? -1, j = v.map[k - 2] ?? -1, [n, s0, e0] = run(H, v.h0, v.h1 + 1, g); // قد تُحذف الألف كلها: «لَنَ إنك»
+      const [s, e] = n ? [s0, e0] : i >= 0 ? [i + 1, i + 1] : j >= 0 ? [j + 1, j + 1] : [0, 0];
+      if (e && e < H.length && brief(s, e, opt.ms ?? 1, opt.mr ?? 6.5, true)) add('m', 'short', m, { got: n ? 2 : 1, want: 4 });
+    }
   }
   return out;
 }

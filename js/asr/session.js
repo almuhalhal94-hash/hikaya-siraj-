@@ -14,12 +14,31 @@ export class Session {
   constructor(run, emit) { this.run = run; this.emit = emit; this.mel = new MelStream(); this.gen = 0; this.busy = false; this.cost = 0.1; }
 
   /** words: كلمات السورة [{d, k, u}] بالترتيب، at: أول كلمة تُقرأ، before: كلمات البسملة إن لم تكن من السورة */
-  begin(words, at, before = []) {
+  /** pages: أول كلمة في كل صفحة من صفحات المصحف. لا يُبحث عن القراءة خارج الصفحة المفتوحة، فلا يقفز بين المتشابهات */
+  begin(words, at, before = [], pages = [0]) {
     const pre = ISTIADHA.concat(before.map(d => ({ d, pre: true })));
-    this.pre = pre.length; this.W = pre.concat(words); this.at = at + this.pre; this.tempo = new Tempo(); this.inbox = []; this.gen++; this.breath();
+    this.pre = pre.length; this.W = pre.concat(words); this.pages = pages.map((p, i) => i ? p + pre.length : 0); this.at = at + this.pre; this.tempo = new Tempo(); this.inbox = []; this.gen++; this.breath();
   }
   seek(at) { this.at = at + this.pre; this.inbox = []; this.gen++; this.breath(); }
-  breath() { this.mel.reset(); this.mel.push(new Float32Array(LEAD * RATE)); this.off = -LEAD; this.skip = -1; this.done = this.told = -1; this.fresh = true; this.seen = 0; this.hits = 0; }
+  /** حدود البحث: صفحة الكلمة المنتظرة، ومعها أول الصفحة التالية إذا اقترب القارئ من آخرها */
+  range() {
+    let i = 0; while (i + 1 < this.pages.length && this.pages[i + 1] <= this.at) i++;
+    const end = this.pages[i + 1] ?? this.W.length;
+    return { lo: this.pages[i], hi: end, over: Math.min(this.W.length, end + 40) };
+  }
+  /** يحاذي من موضع القارئ. فإن لم يشبه ما سُمع موضعَه انتظر حتى يتبيّن، ثم انتقل إلى الآية التي يقرؤها من الصفحة المفتوحة نفسها.
+   *  hold: لم يتبيّن الموضع بعد، فلا يُكشف شيء ولا يُحكم */
+  locate(heard, final) {
+    const { lo, hi, over } = this.range(), n = heard.length, near = follow(heard, this.W, this.at, { fresh: this.fresh, lo, hi: over, final });
+    if (this.sure && near.cost > 0.8 + n * 0.26 ) { if (this.from !== undefined) this.at = this.from; return { ...near, hold: true }; } // ليس من هذه الصفحة
+    if (!this.fresh || this.sure || near.cost <= 0.8 + n * 0.12) { if (n >= 14) this.sure = true; return near; }
+    if (n < 10 && !final) return { ...near, hold: true };
+    const far = follow(heard, this.W, this.at, { free: true, lo: Math.max(lo, lo ? 0 : this.pre), hi, final });
+    if (far.visits.length > 1 && near.cost - far.cost >= 1.5 && far.cost <= 0.8 + n * (n >= 20 ? 0.17 : 0.12)) { if (n >= 18) { this.from = this.at; this.at = far.visits[0].w; this.sure = true; } return far; }
+    if (near.cost <= 1 + n * 0.17) return near;
+    return { ...near, hold: true };
+  }
+  breath() { this.mel.reset(); this.mel.push(new Float32Array(LEAD * RATE)); this.off = -LEAD; this.skip = -1; this.done = this.told = -1; this.fresh = true; this.seen = 0; this.hits = 0; this.sure = false; this.from = undefined; }
 
   push(x) { this.inbox?.push(x); return this.pump(); }
   /** سكت القارئ: يُحكم على ما بقي */
@@ -45,7 +64,7 @@ export class Session {
     if (gen !== this.gen) return;
     const ms = performance.now() - t0; this.cost = this.cost * 0.7 + 0.3 * ms / 1000 / (F / 100);
     const S = { ...decodeFrames(r.lp, r.tf, r.T, this.off, this.skip), words: W };
-    const { visits } = follow(S.heard, W, this.at, { fresh: this.fresh, final });
+    const { visits, hold } = this.locate(S.heard, final); if (hold && !final) return;
     const last = visits[visits.length - 1], n = visits.length;
     if (!last) { if (final) this.breath(); return; }
     let upto = n; // الكلمات التي استقرّ الحكم عليها
@@ -60,7 +79,7 @@ export class Session {
     const settled = visits.slice(0, upto), good = state.filter((s, i) => i < upto && s.ok).length;
     this.hits += good;
     // كلام لا يشبه الموضع: لا يُحاسب عليه
-    const lost = !this.hits || (upto >= 3 && good < upto * 0.4);
+    const lost = hold || !this.hits || (upto >= 3 && good < upto * 0.4);
     if (!lost || final) pace(settled, S, this.tempo);
     const out = [], miss = []; let prev = this.fresh && this.done < 0 ? this.at - 1 : null;
     if (!lost) settled.forEach((v, i) => {
