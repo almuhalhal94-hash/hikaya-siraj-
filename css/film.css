@@ -1130,3 +1130,8 @@ body.in-film .topbar, body.in-film #ground, body.in-film .moon { display: none; 
 .fcard__mute { display: flex; align-items: center; gap: 10px; max-width: 380px; margin: 0 auto; padding: 10px 14px; border-radius: 16px; text-align: start; font-size: 1rem; font-weight: 800; line-height: 1.6; color: var(--cream); background: rgba(5, 11, 28, .78); }
 .fcard__mute svg { width: 26px; height: 26px; flex: none; color: var(--gold); }
 .fcard--title > .fcard__mute { animation-delay: .95s; }
+
+/* «ابدأها من أولها» تحت زر «أكمل من المشهد…» */
+.fcard__over { min-height: 44px; font-weight: 800; color: var(--teal-soft); text-decoration: underline; text-underline-offset: 5px; }
+/* الضغط المزدوج لا يظلّل النص بالأزرق */
+.film, button, .btn, .dock { -webkit-user-select: none; user-select: none; }

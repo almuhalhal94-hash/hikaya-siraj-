@@ -1,6 +1,6 @@
 // القسم 3: أذكاري اليومية — صفحة الاختيار + «حديقة الأيام» + جلسة الذكر بعدّاد اللمس.
 // النصوص من content/adhkar.json (منقولة من «حصن المسلم» والمصحف)، ولا نص ذكر داخل الكود.
-import { store, content, pick, fill, html, wait, dayPart, dayKey, num, reducedMotion } from '../core.js';
+import { store, content, pick, fill, html, wait, dayPart, dayKey, num, reducedMotion, uiText } from '../core.js';
 import { createSiraj } from '../siraj.js';
 import { sparkle } from '../sky.js';
 import { sfx } from '../audio.js';
@@ -217,11 +217,11 @@ async function session(el, ctx, kind, list) {
   function show(k) {
     i = k;
     const d = list[i];
-    $('.dk__title').textContent = d.title || ''; $('.dk__title').hidden = !d.title;
+    $('.dk__title').textContent = uiText(d.title || ''); $('.dk__title').hidden = !d.title;
     $('.dk__pre').textContent = d.pre || ''; $('.dk__pre').hidden = !d.pre;
     $('.dk__text').textContent = d.text;
     $('.dk__fadl').textContent = d.fadl || ''; $('.dk__fadl').hidden = !d.fadl;
-    $('.dk__src').textContent = d.source;
+    $('.dk__src').textContent = uiText(d.source);
     card.classList.toggle('is-quran', !!d.quran);
     card.classList.toggle('is-long', d.text.length > 220);
     card.scrollTop = 0;

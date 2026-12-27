@@ -111,6 +111,17 @@ export function touchDay() {
 /** أرقام عربية مشرقية. */
 export const num = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 
+/** نص بخط الواجهة: Tajawal بلا سكون المصحف (U+06E1) ولا همزة الوصل، فيظهران مربعًا فارغًا. */
+export const uiText = s => s.replace(/\u06e1/g, '\u0652').replace(/\u0671/g, '\u0627');
+/** اسم السورة وحده بخط الواجهة. */
+export const suraName = name => uiText(name.replace(/^سُورَةُ\s*/, ''));
+
+/** العدد مع معدوده: forms = [مفرد، مثنى، جمع (٣–١٠)، تمييز (١١–٩٩)، وما عداها] وفيها {n}. */
+export function counted(n, [one, two, few, many, other]) {
+  const r = n % 100;
+  return fill(n === 1 ? one : n === 2 ? two : r >= 3 && r <= 10 ? few : r >= 11 ? many : other, { n: num(n) });
+}
+
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

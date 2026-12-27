@@ -1,5 +1,5 @@
 // القسم 1: الصفحة الرئيسية — سِراج يرحّب بالطفل باسمه، و«أكمل رحلتك» (الحكاية التالية)، ومهمّات اليوم، وعالم سراج.
-import { content, dayKey, dayPart, fill, html, num, pick, store, wait } from '../core.js';
+import { content, counted, dayKey, dayPart, fill, html, num, pick, store, suraName, wait } from '../core.js';
 import { createSiraj, SIRAJ_SVG } from '../siraj.js';
 import { STATIONS, COLORS, today as journeyToday, doneList, nextStation, dayStations, weekDays, lanternArt, record } from '../journey.js';
 import { sparkle, setKidStars } from '../sky.js';
@@ -206,6 +206,9 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
     const shelves = lib.shelves.map(sh => ({ ...sh, ready: sh.items.filter(it => has.has(it.story)) })).filter(sh => sh.ready.length);
     const start = Math.max(0, shelves.findIndex(sh => sh.id === store.state.shelf));
     let sh = null, it = null;
+    // حكاية بدأها ولم يكملها تتقدّم على ترتيب الرف
+    const now = store.state.storyNow, paused = now && has.has(now) && !done(now) && shelves.find(x => x.ready.some(y => y.story === now));
+    if (paused) { sh = paused; it = sh.ready.find(x => x.story === now); }
     for (let k = 0; k < shelves.length && !it; k++) { sh = shelves[(start + k) % shelves.length]; it = sh.ready.find(x => !done(x.story)); }
     if (!it) { sh = shelves[start]; it = sh.ready[0]; }
     nextStory = byId[it.story]; nextHash = `#/stories/${encodeURIComponent(it.story)}`;
@@ -216,7 +219,8 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
     nextCard.querySelector('b').textContent = nextStory.title;
     const [l1, l2] = nextCard.querySelectorAll('.hm-next__row i');
     l1.textContent = fill(V.lesson, { i: num(sh.items.indexOf(it) + 1), who: it.name });
-    l2.textContent = fill(V.read, { r: num(read), n: num(sh.ready.length) });
+    const at = store.state.storyAt?.[it.story];
+    l2.textContent = at ? fill(V.stopped, { i: num(at + 1) }) : fill(V.read, { r: num(read), n: num(sh.ready.length) });
     nextCard.querySelector('.hm-bar i').style.width = `${Math.max(4, (read / sh.ready.length) * 100)}%`;
     nextCard.classList.add('is-ready');
     paintQuests();
@@ -228,11 +232,11 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
   const kind = dayPart() === 'morning' ? 'morning' : 'evening';
   const QURAN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C9.5 4.8 6.5 4.5 3.5 5.5v13c3-1 6-.7 8.5 1 2.5-1.7 5.5-2 8.5-1v-13c-3-1-6-.7-8.5 1z" fill="currentColor"/><path d="M12 6.5v13" stroke="#0a1630" stroke-width="1.6"/></svg>';
   const ORDER = [1, ...Array.from({ length: 48 }, (_, i) => 114 - i)]; // الفاتحة ثم قصار المفصل صعودًا (سور الحفظ)
-  let suraName = null, suraN = 1;
+  let sura = null, suraN = 1;
   content('mushaf/index').then(ix => {
     const q = store.state.quran || {};
     suraN = ORDER.find(n => !q[n]?.heard) || ORDER.find(n => !q[n]?.hifz) || 1;
-    suraName = ix.surahs[suraN - 1].name.replace(/^سُورَةُ\s*/, ''); paintQuests();
+    sura = suraName(ix.surahs[suraN - 1].name); paintQuests();
   }).catch(() => {});
   function quests() {
     const st = journeyToday(), late = new Date().getHours() >= 20;
@@ -240,7 +244,7 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
       morning: { hash: '#/adhkar/morning', ic: SUN, title: V.q_morning, sub: V.j_morning_sub },
       salati: { hash: '#/salati', ic: MIHRAB, title: V.q_salati, sub: fill(V.q_salati_sub, { i: num(st.prayed) }), n: st.prayed },
       story: { hash: nextHash, ic: BOOK, title: V.q_story, sub: nextStory ? nextStory.title : '', story: true },
-      quran: { hash: `#/quran/${suraN}`, ic: QURAN, title: V.j_quran, sub: suraName ? fill(V.j_quran_sub, { x: suraName }) : V.j_quran_any },
+      quran: { hash: `#/quran/${suraN}`, ic: QURAN, title: V.j_quran, sub: sura ? fill(V.j_quran_sub, { x: sura }) : V.j_quran_any },
       night: { hash: late ? '#/adhkar/daily/sleep' : '#/adhkar/evening', ic: MOON, title: V.j_night, sub: V.j_night_sub }
     };
     return STATIONS.map(id => ({ id, c: COLORS[id], done: !!st[id], ...meta[id] }));
@@ -249,7 +253,7 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
   lampBtn.addEventListener('click', () => {
     const got = doneList(journeyToday()).length;
     sfx.star(); siraj.react('joy'); sparkle(lampBtn, { count: 10 + got * 4, power: 3 + got / 2 });
-    siraj.say(fill(got >= 5 ? V.j_lamp_full : got ? V.j_lamp_some : V.j_lamp_none, { ...vars(), i: num(got), left: num(5 - got) }));
+    siraj.say(fill(got >= 5 ? V.j_lamp_full : got ? V.j_lamp_some : V.j_lamp_none, { ...vars(), i: counted(got, ui.count.pane), left: counted(5 - got, ui.count.pane_left) }));
   });
   let firstPaint = true;
   let paintQuests = function () {
@@ -308,7 +312,7 @@ export default async function home(el, { ui, lines, go, refreshChip }) {
     const n = streak(), st = doors.querySelector('.hm__stats');
     st.innerHTML = `<span class="hm-chip hm-chip--fire" title="">${FLAME}<b></b></span><span class="hm-chip hm-chip--star">${STAR_S}<b></b></span>`;
     const [f, s2] = st.querySelectorAll('.hm-chip');
-    f.querySelector('b').textContent = fill(V.streak, { n: num(n) }); f.title = V.streak_label; f.setAttribute('aria-label', `${V.streak_label}: ${num(n)}`);
+    f.querySelector('b').textContent = counted(n, ui.count.day); f.title = V.streak_label; f.setAttribute('aria-label', `${V.streak_label}: ${num(n)}`);
     s2.querySelector('b').textContent = num(store.state.stars);
   }
   doors.querySelector('.hm-world h2').textContent = V.world;

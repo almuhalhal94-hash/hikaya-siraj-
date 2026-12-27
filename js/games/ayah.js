@@ -2,7 +2,7 @@
 // النص من content/quran.json (api.alquran.cloud) لا يُكتب باليد، وبعد إتمام الآية تُسمع تلاوتها للشيخ العفاسي
 // بلا أي مؤثر فوقها. وفي المستويات العليا (extra) كلمة دخيلة من آية أخرى يعرف الطفل أنها ليست من هذه.
 // وبعد خطأين يظهر زر سماع الآية ليتذكّر، وتقف البطاقات حتى تنتهي التلاوة. علامات الوقف تبقى ملتصقة بكلمتها كما هي في البيانات.
-import { content, fill, html, num, wait } from '../core.js';
+import { content, fill, html, num, suraName, wait } from '../core.js';
 import { sparkle } from '../sky.js';
 import { sfx } from '../audio.js';
 import { shuffled } from './order.js';
@@ -10,7 +10,7 @@ import { choose as pickFor, mark } from './memory.js';
 
 export default function ayah(board, api) {
   const { level, t } = api;
-  let alive = true, r = 0, mistakes = 0, slips = 0, miss = false, rounds = [], pool = [], audio = null;
+  let alive = true, scolded = false, r = 0, mistakes = 0, slips = 0, miss = false, rounds = [], pool = [], audio = null;
   const root = html(`
     <div class="ay">
       <div class="ay__dots" aria-hidden="true"></div>
@@ -24,7 +24,8 @@ export default function ayah(board, api) {
   const hear = root.querySelector('.ay__hear');
   hear.textContent = t.hear;
   board.append(root);
-  api.say(level.extra ? t.intro_extra : t.intro);
+  const intro = level.extra ? t.intro_extra : t.intro;
+  api.say(intro);
 
   content('quran').then(q => {
     if (!alive) return;
@@ -39,7 +40,7 @@ export default function ayah(board, api) {
   function show() {
     const { s } = rounds[r], a = { ...rounds[r].a, w: rounds[r].a.w.map(w => w.replace(/^\ufeff/, '')) };
     root.querySelectorAll('.ay__dots i').forEach((d, k) => { d.classList.toggle('is-done', k < r); d.classList.toggle('is-now', k === r); });
-    cap.textContent = fill(t.from, { name: s.name.replace(/^سُورَةُ\s*/, ''), a: num(a.n) });
+    cap.textContent = fill(t.from, { name: suraName(s.name), a: num(a.n) });
     line.textContent = ''; tiles.textContent = ''; listen.hidden = true; hear.hidden = true; miss = false; slips = 0;
     const slots = a.w.map(() => { const x = html('<span class="ay__slot"></span>'); line.append(x, ' '); return x; });
     const end = html('<span class="ay__end"></span>'); end.textContent = `۝${num(a.n)}`; line.append(end);
@@ -56,7 +57,7 @@ export default function ayah(board, api) {
       b.addEventListener('click', async () => {
         if (b.disabled) return;
         if (word !== a.w[next]) { // كلمة مكررة في الآية تُقبل في أي موضع لها
-          mistakes++; slips++; miss = true;
+          mistakes++; slips++; miss = scolded = true;
           b.classList.remove('is-wrong'); void b.offsetWidth; b.classList.add('is-wrong');
           if (i >= a.w.length) { api.teach(t.stranger); b.disabled = true; b.classList.add('is-used'); }
           else api.teach(next ? t.not_yet : t.not_first);
@@ -67,7 +68,9 @@ export default function ayah(board, api) {
         b.disabled = true; b.classList.add('is-used');
         slots[next].textContent = a.w[next]; slots[next].classList.add('is-full');
         next++;
-        if (next < a.w.length) return;
+        // رسالة الخطأ لا تبقى بعد أن يصيب
+        if (next < a.w.length) { if (scolded) { scolded = false; api.say(t.keep_on); } return; }
+        scolded = false; api.say(t.done);
         tiles.querySelectorAll('.ay__tile').forEach(x => { x.disabled = true; x.classList.add('is-used'); }); hear.hidden = true;
         mark('ayah', rounds[r].key, !miss);
         line.classList.add('is-done'); sparkle(line, { count: 18, power: 4 });
@@ -94,7 +97,7 @@ export default function ayah(board, api) {
     const go = async () => {
       if (!alive) return;
       line.classList.remove('is-done');
-      if (++r < rounds.length) show();
+      if (++r < rounds.length) { show(); api.say(level.extra ? intro : t.new_ayah); }
       else api.win(mistakes === 0 ? 3 : mistakes <= 3 ? 2 : 1);
     };
     listen.hidden = false; listen.textContent = t.next;

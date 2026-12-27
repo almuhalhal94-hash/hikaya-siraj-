@@ -11,7 +11,7 @@
 .qr-item a:active { transform: scale(.96); }
 .qr-item__no { flex: none; display: grid; place-items: center; width: 38px; aspect-ratio: 1; border-radius: 50%; font-weight: 800; font-size: .95rem; color: var(--gold); border: 2px solid rgba(255, 215, 122, .5); background: radial-gradient(circle, rgba(255, 215, 122, .15), transparent 70%); }
 .qr-item__body { flex: 1; min-width: 0; display: grid; }
-.qr-item__body b { font-family: 'Amiri Quran', 'Noto Naskh Arabic', serif; font-weight: 400; font-size: 1.3rem; line-height: 1.5; }
+.qr-item__body b { font-family: 'Amiri Quran', 'Noto Naskh Arabic', serif; font-weight: 400; font-size: 1.3rem; line-height: 2.1; margin-top: -.3em; }
 .qr-item__body small { font-size: .8rem; color: #9fb2d6; }
 .qr-item__mark svg { width: 22px; height: 22px; color: var(--gold); filter: drop-shadow(0 0 6px rgba(255, 215, 122, .6)); }
 .qr-item.is-heard .qr-item__mark svg { color: var(--teal-soft); filter: none; }
@@ -20,9 +20,9 @@
 .qr-item.is-next small { color: var(--teal-soft); font-weight: 800; }
 .qr-hub__src { margin-top: 18px; text-align: center; font-size: .88rem; color: #9fb2d6; line-height: 1.7; }
 
-.qr { max-width: 720px; display: grid; gap: 12px; padding-bottom: 150px; }
+.qr { max-width: 720px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-bottom: 104px; }
 .qr__top { margin-bottom: 0; }
-.qr__top h1 { font-family: 'Amiri Quran', 'Noto Naskh Arabic', serif; font-weight: 400; font-size: clamp(1.7rem, 7vw, 2.2rem); color: var(--gold); }
+.qr__top h1 { font-family: 'Amiri Quran', 'Noto Naskh Arabic', serif; font-weight: 400; font-size: clamp(1.7rem, 7vw, 2.2rem); line-height: 1.9; color: var(--gold); }
 .qr__mushaf { position: relative; padding: 22px 18px; border-radius: 26px; background: linear-gradient(180deg, #fbf3df, #f1e2bd); color: #2b2210; border: 6px double #c9a24a; box-shadow: 0 18px 40px rgba(0, 0, 0, .5), inset 0 0 40px rgba(201, 162, 74, .25); animation: door-in .8s var(--ease-out) backwards; }
 .qr__bism, .qr__text { font-family: 'Uthmanic Hafs', 'Amiri Quran', 'Traditional Arabic', 'Noto Naskh Arabic', serif; }
 .qr__bism { display: block; text-align: center; text-align-last: center; color: #6b4e12; border-radius: 12px; transition: background .3s ease; }
@@ -35,7 +35,8 @@
 .qr-end { color: #a07a22; font-size: .9em; white-space: nowrap; }
 .qr.is-hiding .qr-ayah:not(.is-shown) .qr-w { filter: blur(9px); opacity: .55; }
 .qr.is-hiding .qr-ayah:not(.is-shown) { background: rgba(160, 122, 34, .12); }
-.qr__msg { min-height: 1.6em; text-align: center; font-weight: 800; color: var(--teal-soft); text-wrap: balance; }
+.qr__msg { position: fixed; z-index: 20; left: 50%; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 88px); translate: -50% 0; width: max-content; max-width: min(calc(100% - 32px), 480px); padding: 10px 18px; border-radius: 18px; text-align: center; font-weight: 800; line-height: 1.7; color: #eafff9; background: rgba(8, 40, 44, .95); border: 1.5px solid rgba(95, 214, 200, .6); box-shadow: 0 10px 26px rgba(0, 0, 0, .45); text-wrap: balance; pointer-events: none; animation: qr-pop .2s var(--ease-out); }
+.qr__msg:empty { display: none; }
 .qr__bar { position: fixed; z-index: 20; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); translate: -50% 0; display: grid; grid-template-columns: 1fr auto 1fr; grid-template-rows: auto auto; align-items: center; gap: 8px 10px; width: min(calc(100% - 24px), 520px); padding: 10px 12px; border-radius: 26px; background: rgba(8, 18, 42, .88); border: 1.5px solid rgba(255, 215, 122, .35); box-shadow: 0 14px 34px rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .qr__play { grid-row: 1; grid-column: 2; width: 66px; aspect-ratio: 1; border: 0; border-radius: 50%; cursor: pointer; color: #3a2a05; background: radial-gradient(circle at 50% 34%, #fff0be, #ffd77a 50%, #d9a842); box-shadow: 0 5px 0 #9a7426, 0 0 26px rgba(255, 215, 122, .45); }
 .qr__play svg { width: 34px; height: 34px; }
@@ -70,7 +71,7 @@
 .qr-row a:active { transform: scale(.98); }
 .qr-row__no { flex: none; display: grid; place-items: center; width: 36px; aspect-ratio: 1; font-weight: 800; font-size: .9rem; color: var(--gold); clip-path: polygon(50% 0, 63% 13%, 82% 9%, 85% 30%, 100% 42%, 89% 58%, 96% 78%, 75% 82%, 65% 100%, 50% 90%, 35% 100%, 25% 82%, 4% 78%, 11% 58%, 0 42%, 15% 30%, 18% 9%, 37% 13%); background: rgba(255, 215, 122, .16); }
 .qr-row__body { flex: 1; min-width: 0; display: grid; }
-.qr-row__body b { font-family: 'Amiri Quran', 'Noto Naskh Arabic', serif; font-weight: 400; font-size: 1.25rem; line-height: 1.5; }
+.qr-row__body b { font-family: 'Amiri Quran', 'Noto Naskh Arabic', serif; font-weight: 400; font-size: 1.25rem; line-height: 2.1; margin-top: -.3em; }
 .qr-row__body small { color: #9fb2d6; font-size: .8rem; }
 .qr-row__mark svg { width: 20px; height: 20px; color: var(--gold); }
 .qr-row.is-hifz a { border-color: rgba(255, 215, 122, .6); }
@@ -197,6 +198,7 @@
 .qr-pager__at { font-size: .92rem; color: #d7e2f7; white-space: nowrap; }
 .qr-pager__range { grid-column: 1 / -1; width: 100%; min-height: 32px; direction: rtl; accent-color: var(--gold); cursor: pointer; }
 .qr-pager__range[hidden] { display: none; }
+@media (max-width: 374px) { .qr-pager { grid-template-columns: 1fr 1fr; } .qr-pager__at { grid-area: 1 / 1 / 2 / -1; text-align: center; } } /* الجوال الضيق: رقم الصفحة فوق الزرين */
 
 /* ——— ألوان التجويد ——— */
 .qr__colors { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 22px; font: inherit; font-weight: 800; font-size: .95rem; color: var(--cream); background: rgba(30, 60, 107, .6); border: 1.5px solid rgba(255, 215, 122, .4); cursor: pointer; white-space: nowrap; }
@@ -294,3 +296,15 @@
 @media (hover: hover) { .qr-ayah:hover, .qr-other:hover { background: rgba(201, 162, 74, .28); } }
 .qr-pop { flex-wrap: wrap; justify-content: center; }
 @media (max-width: 560px) { .qr__mushaf { padding: 14px 7px; border-width: 4px; margin-inline: -8px; } .qr-pop { max-width: 340px; } }
+
+/* لوحة السورة صف واحد: أيقونة وتحتها اسمها، فلا تغطي من المصحف إلا القليل */
+.qr__bar { grid-template: auto / 1fr 1fr auto 1fr 1fr; gap: 4px; padding: 6px 8px; }
+.qr__bar > * { grid-area: auto; }
+.qr__bar .qr__play { width: 58px; margin: 0 4px 4px; }
+.qr__bar .qr__opt { flex-direction: column; gap: 3px; min-width: 0; min-height: 56px; padding: 4px 2px; border: 0; background: transparent; font-size: .76rem; line-height: 1.2; white-space: normal; text-align: center; }
+.qr__bar .qr__opt svg { flex: none; width: 23px; height: 23px; color: var(--gold); }
+.qr__bar .qr__hide[aria-pressed="true"] { background: var(--teal); }
+.qr__bar .qr__hide[aria-pressed="true"] svg { color: inherit; }
+.qr__bar .qr__done.is-done { background: linear-gradient(180deg, #ffe6a3, #e5b65a); color: #3a2a05; }
+.qr__bar .qr__done.is-done svg { color: #8a5a10; }
+.qr-head, .qr__bism { scroll-margin-top: 12px; }

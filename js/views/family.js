@@ -42,7 +42,7 @@ export default function familyCorner(ui, k, s, byId) {
     const qs = [];
     if (st.ask) qs.push({ q: st.ask.q, a: st.ask.a });
     qs.push({ q: fill(t.ask_lesson, { x: st.witness }), a: st.lesson });
-    qs.push({ q: fill(t.ask_tell, { x: st.witness }), a: t.ask_tell_a });
+    qs.push({ q: fill(/تحكي/.test(st.title) ? t.ask_tell_f : t.ask_tell, { x: st.witness }), a: t.ask_tell_a });
     qs.forEach((x, i) => {
       const row = html(`<div class="fam-q" style="--i:${i}"><b class="fam-q__n"></b><p class="fam-q__q"></p><button class="fam-q__show" type="button"></button><p class="fam-q__a" hidden></p></div>`);
       row.querySelector('.fam-q__n').textContent = num(i + 1);

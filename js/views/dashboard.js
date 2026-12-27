@@ -1,6 +1,6 @@
 // «لوحة الأهل» في صفحة الأهالي: تقدّم كل طفل من ملفه في هذا الجهاز (بلا إرسال أي بيانات).
 // النصوص في ui.dash، والأرقام من readKid لكل طفل، ورفوف الحكايات من library.json، والفيديوهات من learn.json.
-import { kids, readKid, content, html, num, fill, dayKey } from '../core.js';
+import { kids, readKid, content, counted, html, num, fill, dayKey } from '../core.js';
 import { lanternSvg } from '../kids-art.js';
 import { sfx } from '../audio.js';
 import familyCorner from './family.js';
@@ -68,8 +68,8 @@ export default async function dashboard(ui) {
     const grid = html('<div class="db-grid"></div>');
     grid.append(
       tile(t.stars, `★ ${num(s.stars || 0)}`, fill(t.badges, { n: num((s.badges || []).length) })),
-      tile(t.visits, fill(t.of7, { n: num(visits), all: num(back + 1) }), fill(t.all_days, { n: num((s.days || []).length) }), visits / (back + 1)),
-      tile(t.stories, fill(t.of, { n: num(done.size), all: num(total) }), s.lastStory && titles.get(s.lastStory) ? fill(t.last, { x: titles.get(s.lastStory) }) : '', done.size / total),
+      tile(t.visits, fill(t.of, { n: num(visits), all: counted(back + 1, ui.count.of_days) }), fill(t.all_days, { n: num((s.days || []).length) }), visits / (back + 1)),
+      tile(t.stories, fill(t.of, { n: num(done.size), all: num(total) }), titles.has(s.lastStoryId) ? fill(t.last, { x: titles.get(s.lastStoryId) }) : '', done.size / total),
       tile(t.prayers, fill(t.of, { n: num(prayers), all: num((back + 1) * 5) }), fill(t.full_days, { n: num(full) }), prayers / ((back + 1) * 5)),
       tile(t.quran, fill(t.hifz, { n: num(hifz), all: num(quran.surahs.length) }), fill(t.heard, { n: num(heard) }), hifz / quran.surahs.length),
       tile(t.adhkar, fill(t.adhkar_v, { m: num(ad.morning || 0), e: num(ad.evening || 0) }), ''),
@@ -99,7 +99,7 @@ export default async function dashboard(ui) {
       const m = s.learn?.[l.id] || {};
       const row = html('<p class="db-learn__row"><b></b> <span></span></p>');
       row.querySelector('b').textContent = l.title;
-      row.querySelector('span').textContent = m.cert ? fill(t.learn_cert, { cert: l.cert }) : fill(t.learn_v, { n: num((m.seen || []).length), all: num(l.steps.length) });
+      row.querySelector('span').textContent = m.cert ? fill(t.learn_cert, { cert: l.cert }) : fill(t.learn_v, { n: num((m.seen || []).length), all: counted(l.steps.length, ui.count.step) });
       lr.append(row);
     });
     B.append(lr);
