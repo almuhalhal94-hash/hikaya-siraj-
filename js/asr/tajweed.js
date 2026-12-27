@@ -1,0 +1,241 @@
+// منطق التسميع والتجويد (بلا نموذج ولا شاشة): يأخذ ما سمعه النموذج بأبجدية الأصوات، ويحاذيه مع الكلمات كما يجب أن تُنطق
+// (content/mushaf/h<b>.json)، ثم يحكم على كل كلمة وعلى كل حكم تجويد فيها.
+// فكرة قياس المد بزمن المد الطبيعي عند القارئ نفسه من مشروع HisnLabs tajweed-v2 (رخصة Apache-2.0).
+const LONG = 'اۥۦ', HAR = 'َُِ', NASAL = 'نمںو۾ي';
+const isV = c => LONG.includes(c) || HAR.includes(c);
+const SHORT_OF = { 'ا': 'َ', 'ۥ': 'ُ', 'ۦ': 'ِ' };
+// حروف متقاربة الصوت: الخلط بينها أخف في المحاذاة (ويبقى خطأ في الحكم إن تيقّن النموذج)
+const NEAR = ['سصثز', 'تطد', 'ذظزض', 'حهخ', 'ءع', 'قكغ', 'دض', 'نںم۾'].map(s => new Set(s));
+const near = (a, b) => NEAR.some(s => s.has(a) && s.has(b));
+
+function subCost(a, b) {
+  if (a === b) return 0;
+  const va = isV(a), vb = isV(b);
+  if (va && vb) return (SHORT_OF[a] || a) === (SHORT_OF[b] || b) ? 0.3 : 0.8;
+  if (va !== vb) return 1.6;
+  return near(a, b) ? 0.7 : 1.1;
+}
+// حذف حرف مكرر (طول مد أو غنة) رخيص، والحركة القصيرة والقلقلة أرخص من الحرف
+const lossCost = (c, prev) => c === prev ? 0.12 : c === 'ڇ' ? 0.15 : isV(c) ? 0.6 : 1;
+
+/** الأشكال الأربعة للكلمة: وصل، وقف، ابتداء، ابتداء ووقف */
+export function forms(w) {
+  if (w.F) return w.F;
+  const [C, S0, B0] = w.d, S = S0 || C, B = B0 || C;
+  let X = S;
+  if (B0) { // الابتداء بها والوقف عليها: أول الابتداء مع آخر الوقف
+    let k = 0; const c = C[0], b = B[0];
+    while (k < c.length && k < b.length && c[c.length - 1 - k] === b[b.length - 1 - k]) k++;
+    const ch = c.length - k, bh = b.length - k;
+    if (S[0].startsWith(c.slice(0, ch))) X = [b.slice(0, bh) + S[0].slice(ch), S[1].filter(u => u[1] >= ch).map(u => [u[0], u[1] - ch + bh, u[2] - ch + bh]).concat(B[1].filter(u => u[1] < bh && u[2] <= bh))];
+  }
+  return w.F = [C, S, B, X].map(([s, u]) => ({ s, u }));
+}
+
+/** محاذاة المسموع مع النص من موضع القارئ.
+ *  heard: نص الأصوات، words: كل الكلمات {d}، at: الكلمة المنتظرة، fresh: بداية نَفَس جديد، back/ahead: كم كلمة قبله وبعده يجوز البدء منها
+ *  يعيد زيارات الكلمات بالترتيب: [{w, f, map}] وmap[i] = رقم الصوت المسموع المقابل لصوت النص i أو -1، وextra: أصوات زائدة */
+export function follow(heard, words, at, { fresh = true, back = 40, ahead = 45, final = false } = {}) {
+  const lo = Math.max(0, at - back), hi = Math.min(words.length, at + ahead), n = heard.length, NW = hi - lo;
+  if (!n || NW <= 0) return { visits: [], cost: 0 };
+  // العقد: كل شكل مختلف من كل كلمة سلسلة متتابعة
+  const st = [], startOf = new Int32Array(NW * 4), lenOf = new Int32Array(NW * 4); let total = 0;
+  for (let w = 0; w < NW; w++) { const F = forms(words[lo + w]); for (let f = 0; f < 4; f++) { startOf[w * 4 + f] = total; lenOf[w * 4 + f] = F[f].s.length; total += F[f].s.length + 1; st.push(F[f].s); } }
+  const INF = 1e9, D = new Float64Array((n + 1) * total).fill(INF), P = new Int32Array((n + 1) * total).fill(-1);
+  // P: رقم الخلية السابقة (i·total + عقدة)
+  const enter = new Float64Array(NW * 2), enterP = new Int32Array(NW * 2); // أفضل دخول إلى الكلمة موصولة (0) أو مبتدأً بها (1)
+  for (let i = 0; i <= n; i++) {
+    const row = i * total, prv = row - total;
+    enter.fill(INF); enterP.fill(-1);
+    if (i === 0) for (let w = 0; w < NW; w++) {
+      const d = lo + w - at;
+      if (d <= 0 && d < 0 && !fresh) continue;
+      const c = d === 0 ? 0 : d < 0 ? 0.8 + Math.min(1.2, -d * 0.04) : 3 + Math.min(4, d * 0.12);
+      enter[w * 2 + 1] = c + (fresh ? 0 : 0.2); if (!fresh || d === 0) enter[w * 2] = c + (fresh ? 0.3 : 0);
+    }
+    let bestS = INF, bestSP = -1; const ring = [];
+    for (let w = 0; w < NW; w++) {
+      if (w && i) { // من آخر الكلمة السابقة
+        for (let f = 0; f < 4; f++) {
+          const e = row + startOf[(w - 1) * 4 + f] + lenOf[(w - 1) * 4 + f], v = D[e], stop = f === 1 || f === 3, k = w * 2 + (stop ? 1 : 0);
+          if (v < enter[k]) { enter[k] = v; enterP[k] = e; }
+          if (stop && v + 0.5 < enter[w * 2]) { enter[w * 2] = v + 0.5; enterP[w * 2] = e; }
+          if (!stop && v + 0.5 < enter[w * 2 + 1]) { enter[w * 2 + 1] = v + 0.5; enterP[w * 2 + 1] = e; }
+        }
+        // كلمة متروكة
+        const skip = Math.min(4, 1.2 + lenOf[(w - 1) * 4] * 0.45);
+        for (let k = 0; k < 2; k++) if (enter[(w - 1) * 2 + k] + skip < enter[w * 2 + k]) { enter[w * 2 + k] = enter[(w - 1) * 2 + k] + skip; enterP[w * 2 + k] = enterP[(w - 1) * 2 + k]; }
+      }
+      for (let f = 0; f < 4; f++) {
+        const s = st[w * 4 + f], a = row + startOf[w * 4 + f], b = f >= 2 ? 1 : 0, L = s.length;
+        if (f === 3 && s === st[w * 4 + 1] && enter[w * 2 + 1] >= enter[w * 2]) { /* مثل الوقف */ }
+        let v = enter[w * 2 + b], p = enterP[w * 2 + b];
+        if (i) { const ins = D[a - total] + 0.9; if (ins < v) { v = ins; p = a - total; } }
+        D[a] = v; P[a] = p;
+        for (let j = 1; j <= L; j++) {
+          const c = s[j - 1]; v = D[a + j - 1] + lossCost(c, s[j - 2]); p = a + j - 1;
+          if (i) {
+            const h = heard[i - 1], m = D[prv + startOf[w * 4 + f] + j - 1] + subCost(h, c); if (m <= v) { v = m; p = prv + startOf[w * 4 + f] + j - 1; }
+            const x = D[prv + startOf[w * 4 + f] + j] + (h === c ? 0.12 : h === 'ڇ' ? 0.3 : isV(h) ? 0.6 : 1); if (x < v) { v = x; p = prv + startOf[w * 4 + f] + j; }
+          }
+          D[a + j] = v; P[a + j] = p;
+        }
+      }
+      // إعادة من كلمة سابقة بعد وقف: يعود القارئ كلمات قليلة
+      if (i) { const e1 = row + startOf[w * 4 + 1] + lenOf[w * 4 + 1], e3 = row + startOf[w * 4 + 3] + lenOf[w * 4 + 3], e = D[e1] <= D[e3] ? e1 : e3; ring.push([w, D[e], e]); }
+    }
+    if (i) for (const [w, v, e] of ring) for (let b = Math.max(0, w - 9); b <= w; b++) { // الإعادة تُفتح في أول العقدة للخطوة التالية
+      const c = v + 1.1; for (let f = 2; f < 4; f++) { const a = row + startOf[b * 4 + f]; if (c < D[a]) { D[a] = c; P[a] = e; } }
+    }
+  }
+  // النهاية: أي موضع داخل كلمة، والأولى أن تنتهي عند آخرها
+  let best = INF, cell = -1; const row = n * total;
+  for (let w = 0; w < NW; w++) for (let f = 0; f < 4; f++) for (let j = 0; j <= lenOf[w * 4 + f]; j++) {
+    const left = lenOf[w * 4 + f] - j, v = D[row + startOf[w * 4 + f] + j] + (left ? (final ? Math.min(1.2, left * 0.3) : 0.05) : (f === 1 || f === 3) ? (final ? 0 : 0.08) : (final ? 0.1 : 0)) + w * 1e-6;
+    if (j && v < best) { best = v; cell = row + startOf[w * 4 + f] + j; }
+  }
+  // الرجوع: ما يقابل كل صوت
+  const nodeW = new Int32Array(total), nodeF = new Int8Array(total), nodeJ = new Int32Array(total);
+  for (let k = 0; k < NW * 4; k++) for (let j = 0; j <= lenOf[k]; j++) { const x = startOf[k] + j; nodeW[x] = k >> 2; nodeF[x] = k & 3; nodeJ[x] = j; }
+  const visits = []; let cur = null, end = cell >= 0 ? nodeJ[cell % total] : 0;
+  while (cell >= 0) {
+    const i = Math.floor(cell / total), x = cell % total, w = nodeW[x], f = nodeF[x], j = nodeJ[x];
+    if (!cur || cur.w !== lo + w || cur.f !== f || cur.closed) { cur = { w: lo + w, f, s: st[w * 4 + f], map: new Array(lenOf[w * 4 + f]).fill(-1), extra: [], reach: j, h0: i, h1: i }; visits.push(cur); }
+    const pc = P[cell]; cur.h0 = i;
+    if (pc < 0) break;
+    const pi = Math.floor(pc / total), px = pc % total;
+    if (pi < i) { if (nodeW[px] === w && nodeF[px] === f && nodeJ[px] === j - 1) cur.map[j - 1] = i - 1; else cur.extra.push([j, i - 1]); }
+    if (nodeW[px] !== w || nodeF[px] !== f || nodeJ[px] > j) cur.closed = true;
+    cell = pc;
+  }
+  visits.reverse();
+  if (visits.length) visits[visits.length - 1].partial = end < visits[visits.length - 1].s.length;
+  return { visits, cost: best };
+}
+
+// ——— الحكم ———
+const ALLOW = { n: [2], m: [2, 4, 5], t: [4, 5, 6], l: [6], a: [2, 4, 6], e: [2, 4, 6] }; // المقبول من الحركات (طيبة النشر أوسع من الشاطبية)
+export const WANT = { n: 2, m: 4, t: 4, l: 6, a: 4, e: 4 };
+
+const run = (heard, a, b, c) => { // أطول تتابع للصوت c قرب المدى
+  let k = -1; for (let i = Math.max(0, a); i < Math.min(heard.length, b); i++) if (heard[i] === c) { k = i; break; }
+  if (k < 0) return [0, a, a];
+  let s = k, e = k; while (s > 0 && heard[s - 1] === c) s--; while (e < heard.length && heard[e] === c) e++;
+  return [e - s, s, e];
+};
+const seg = (v, a, b) => { // مدى المسموع المقابل لأصوات النص [a, b)
+  let lo = Infinity, hi = -1; for (let k = a; k < b; k++) if (v.map[k] >= 0) { lo = Math.min(lo, v.map[k]); hi = Math.max(hi, v.map[k] + 1); }
+  for (const [j, i] of v.extra) if (j > a && j <= b) { lo = Math.min(lo, i); hi = Math.max(hi, i + 1); }
+  if (hi >= 0) return [lo, hi];
+  let l = v.h0; for (let k = a - 1; k >= 0; k--) if (v.map[k] >= 0) { l = v.map[k] + 1; break; }
+  return [l, l];
+};
+
+/** هل قُرئت الكلمة صحيحة؟ يقارن الحروف (بلا أطوال ولا غنن). S: {heard, p, t, taf} */
+export function wordState(v, S) {
+  let cons = 0, bad = 0, vowel = null, letter = null;
+  for (let k = 0; k < v.s.length; k++) {
+    const c = v.s[k]; if (v.s[k - 1] === c || c === 'ڇ' || c === 'ۜ') continue;
+    const i = v.map[k], h = i >= 0 ? S.heard[i] : '';
+    if (isV(c)) {
+      if (h && isV(h) && (SHORT_OF[h] || h) !== (SHORT_OF[c] || c) && S.p[i] > 0.85 && k < v.s.length - 1) vowel ||= { want: SHORT_OF[c] || c, got: SHORT_OF[h] || h, i, k };
+      continue;
+    }
+    cons++;
+    if (!h) { // النون المدغمة، والهمزة، وآخر الكلمة تُسمع أحيانًا ضعيفة
+      bad += 'نںم۾ءه'.includes(c) ? 0.5 : 1; continue;
+    }
+    if (h === c || (NASAL.includes(h) && 'نںم۾'.includes(c)) || (NASAL.includes(c) && 'نںم۾'.includes(h) && v.s[k + 1] === c)) continue;
+    const sure = S.p[i] > 0.8; bad += sure ? 1 : 0.4;
+    if (sure && !isV(h)) letter ||= { want: c, got: h, i, k };
+  }
+  for (const [, i] of v.extra) if (!isV(S.heard[i]) && S.heard[i] !== 'ڇ' && S.heard[i] !== S.heard[i - 1] && S.p[i] > 0.7) bad += 0.5;
+  const tol = cons <= 2 ? 0.5 : cons <= 4 ? 1 : 1.5;
+  return { ok: bad <= tol, bad, cons, vowel, letter: letter && letter };
+}
+
+/** سرعة القارئ: ثواني الحركة الواحدة من مدوده الطبيعية */
+export class Tempo {
+  constructor() { this.a = []; }
+  add(d) { if (d > 0.1 && d < 1.6) { this.a.push(d); if (this.a.length > 24) this.a.shift(); } }
+  get unit() { if (this.a.length < 3) return 0; const s = [...this.a].sort((x, y) => x - y); return s[s.length >> 1] / 2; }
+}
+const dur = (S, s, e) => Math.max(0, S.t[Math.min(e, S.t.length - 1)] - (s && HAR.includes(S.heard[s - 1]) ? S.t[s - 1] : S.t[s]));
+
+/** يجمع المدود الطبيعية من الزيارات قبل الحكم */
+export function pace(visits, S, tempo) {
+  visits.forEach((v, q) => { if (v.f === 1 || v.f === 3 || v.paced) return; v.paced = true; for (const [c, a, b] of forms(S.words[v.w])[v.f].u) if (c === 'n') { const [x, y] = seg(v, a, b), [n, s, e] = run(S.heard, x, y, v.s[a]); if (n && n <= 3 && e < S.heard.length) tempo.add(dur(S, s, e)); } });
+}
+
+/** أخطاء التجويد في زيارة كلمة: [{c: الحكم, k: نوع الخطأ, got, want, w: الكلمة المسؤولة, u: مداها}] */
+export function judge(v, S, tempo, opt = {}) {
+  if (v.final && !(v.f & 1) && v.map[v.map.length - 1] < 0) { // وقف ولم يُسمع آخر الكلمة: نحكم عليها بشكل الوقف
+    const s = forms(S.words[v.w])[v.f + 1].s; let k = 0; while (k < s.length && s[k] === v.s[k]) k++;
+    const full = v.reach >= k, map = Array.from(s, (_, i) => i < k ? v.map[i] : -1);
+    for (let i = k; i < s.length; i++) if (s[i] === v.s[k]) map[i] = v.map[k] ?? -1;
+    v = { ...v, f: v.f + 1, s, map, reach: full ? s.length : v.reach, partial: !full };
+  }
+  const U = forms(S.words[v.w])[v.f].u, H = S.heard, out = [], min = opt.min ?? 0.35;
+  const sure = (a, b, m = min) => { let x = 1; for (let i = Math.max(0, a); i < Math.min(H.length, b); i++) x = Math.min(x, S.p[i]); return x >= m; };
+  const add = (c, k, u, extra = {}) => out.push({ c, k, w: v.w - (u[3] || 0), ...extra });
+  // زمن الغنة قصير؟ من أول الغنة إلى الحرف بعدها، بالثواني وبحركة القارئ معًا
+  const hold = (i, e) => { if (e >= H.length || i >= e) return false; const d = S.t[e] - S.t[i], q = tempo.unit; return d < (opt.ghunnah ?? 0.5) && (!q || d / q < (opt.ratio ?? 2.8)); };
+  const near0 = v.map.findIndex(i => i >= 0);
+  for (const u of U) {
+    const [c, a, b] = u, g = v.s[a]; let [x, y] = seg(v, a, b); const tail = b >= v.s.length;
+    if (v.partial && b >= v.reach && !(c === 'Q' && v.final && tail && v.reach >= a - 1)) continue;
+    if (ALLOW[c]) {
+      let [n, s, e] = run(H, x - 1, y + 1, g);
+      if (c === 'e') { if (!n) continue; }
+      if (!n) { // المد محذوف: بقيت الحركة القصيرة وحدها
+        const i = v.map[a - 1] ?? -1; if (c === 'n' && tail) continue; // آخر الموصول قد يُقصر لالتقاء الساكنين
+        if (i >= 0 && sure(i, i + 1, 0.8) && c !== 'e') add(c, 'none', u, { got: 1, want: WANT[c] }); continue;
+      }
+      const unit = tempo.unit, sec = dur(S, s, e), tc = unit ? sec / unit : 0;
+      let got = n;
+      if (n >= 4 && tc) got = tc >= 8.3 ? 6 : tc >= 7 ? 5 : 4; // الرموز تقف عند ٤، فالزمن يفصل بين ٤ و٦
+      if (n >= 4 && !tc) got = ALLOW[c].includes(6) ? 6 : 4;
+      const okd = ALLOW[c], close = okd.reduce((p, q) => Math.abs(q - got) < Math.abs(p - got) ? q : p);
+      if (c === 'l') { if (n <= 3) add(c, 'short', u, { got: n, want: 6 }); else if (tc && tc < 4.6) add(c, 'short', u, { got: 4, want: 6 }); }
+      else if (c === 'n') { if (n >= 4 && tc > 4.4 && sure(s, e, 0.5)) add(c, 'long', u, { got: Math.min(6, Math.round(tc / 2) * 2), want: 2 }); }
+      else if (Math.abs(got - close) > 1 || (c === 't' && n <= 2)) add(c, got < close ? 'short' : 'long', u, { got, want: WANT[c] });
+      else if (c === 'm' && n <= 2 && opt.strict !== false) add(c, 'short', u, { got: n, want: 4, soft: true }); // القصر وجه جائز من طيبة النشر: تنبيه لا خطأ
+      continue;
+    }
+    if (c === 'Q') {
+      if (tail && !v.final) { if (v.w === S.lastW) continue; }
+      const i = v.map[a - 1] ?? -1;
+      if (i >= 0 && H.slice(i, i + 3).includes('ڇ')) continue;
+      const lo = i >= 0 ? i : Math.max(v.h0, y - 1), hi = i >= 0 ? i + 2 : y + 1; // حرف القلقلة بلا نبرة يُسمع أحيانًا حرفًا آخر أو لا يُسمع
+      if (S.peak('ڇ', lo, hi) < 0.12 && (i < 0 ? tail : sure(i, i + 1, 0.6))) add(c, 'none', u, { letter: v.s[a - 1] });
+    } else if (c === 'k') {
+      const lo = (v.map[a - 1] ?? -1) >= 0 ? v.map[a - 1] + 1 : x, z = H.slice(lo, Math.max(lo, y) + 1), i = z.search(/[نم]/), n = (z.match(/ں/g) || []).length;
+      if (!n && i >= 0 && sure(lo + i, lo + i + 1, 0.6)) add(c, 'izhar', u);
+      else if (hold(lo, y)) add(c, 'short', u);
+    } else if (c === 'q' || c === 's') {
+      const lo = Math.max(0, x - 1), z = H.slice(lo, y + 1), i = z.search(/[نم]/);
+      if (!z.includes('۾') && i >= 0 && sure(lo + i, lo + i + 1, 0.6) && (z[i] === 'ن' || hold(lo + i, y))) add(c, z[i] === 'ن' ? 'izhar' : 'short', u);
+    } else if (c === 'g' || c === 'i' || c === 'y') {
+      const [n, s, e] = run(H, x - 1, y + 1, g);
+      const nun = c === 'i' && g !== 'ن' && n && H[s - 1] === 'ن'; // نون ظاهرة قبل الحرف مباشرة
+      if (nun) { if (sure(s - 1, s, 0.6)) add(c, 'izhar', u, { letter: g }); }
+      else if (n && n <= 3 && e < H.length && hold(s, e)) add(c, 'short', u);
+    } else if (c === 'j') {
+      const [n, s] = run(H, x - 1, y + 1, g); if (n && H[s - 1] === 'ن' && sure(s - 1, s, 0.6)) add(c, 'izhar', u, { letter: g });
+    } else if (c === 'z') {
+      const z = H.slice(Math.max(0, x - 1), y + 1); if (z.includes('ںں') && !z.includes('ن')) { const i = H.indexOf('ں', Math.max(0, x - 1)); if (sure(i, i + 2, 0.7)) add(c, 'ikhfa', u); }
+    } else if (c === 'S') {
+      const [n, s, e] = run(H, x, y, g); if (n === 1 && a !== near0 && sure(s - 1, e + 1, 0.85)) add(c, 'none', u, { letter: g });
+    } else if ((c === 'H' || c === 'R') && S.taf) {
+      const i = v.map[a]; if (i === undefined || i < 1 || /* أول النَّفَس يُسمع ضعيفًا */ H[i] !== g || !sure(i, i + 1, 0.6)) continue;
+      const [heavy, light] = S.taf(i, Math.max(i + 1, y)); // ثقة النموذج في التفخيم والترقيق عند الحرف
+      if (c === 'H' ? light > 0.9 && heavy < 0.05 : heavy > 0.9 && light < 0.05) add(c, c === 'H' ? 'light' : 'heavy', u, { letter: g });
+    }
+  }
+  // وصل بعد مد منفصل وقُرئ حركتين كأنه وقف: لا سكتة بعده
+  if ((v.f === 1 || v.f === 3) && !v.final) {
+    const m = forms(S.words[v.w])[v.f - 1].u.find(u => u[0] === 'm' && u[2] >= forms(S.words[v.w])[v.f - 1].s.length), g = v.s[v.s.length - 1];
+    if (m && 'اۥۦ'.includes(g)) { const [n, s, e] = run(H, v.h0, v.h1 + 1, g); if (n && n <= 3 && e < H.length && S.t[e] - S.t[s] < Math.max(0.6, (tempo.unit || 0.2) * 3.2)) add('m', 'short', m, { got: 2, want: 4, soft: true }); }
+  }
+  return out;
+}
