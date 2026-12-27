@@ -3,7 +3,7 @@
 import { store, content, pick, fill, html, wait, num, reducedMotion } from '../core.js';
 import { createSiraj } from '../siraj.js';
 import { sparkle } from '../sky.js';
-import { sfx } from '../audio.js';
+import { sfx, buzz, hushSfx, nature, praise, stopPraise } from '../audio.js';
 import order from '../games/order.js';
 import witness from '../games/witness.js';
 import maze from '../games/maze.js';
@@ -158,7 +158,7 @@ async function play(el, ctx, data, id, n) {
     </section>`);
   const $ = s => root.querySelector(s);
   const board = $('.gm__board'), end = $('.gm__end'), nav = $('.gm__levels');
-  $('.backlink span').textContent = t.back_games;
+  $('.backlink span').textContent = t.back_games; $('.backlink').setAttribute('aria-label', t.back_games);
   $('.backlink').addEventListener('click', () => sfx.tap());
   $('h1').textContent = meta.title;
   $('.gm__guide').append(siraj.el);
@@ -185,14 +185,22 @@ async function play(el, ctx, data, id, n) {
       });
       nav.append(a);
     });
+    // شريط المستويات سطر واحد يُسحب، والمستوى الحالي في وسطه دائمًا
+    requestAnimationFrame(() => {
+      const cur = nav.querySelector('.is-current'); if (!cur) return;
+      const n = nav.getBoundingClientRect(), c = cur.getBoundingClientRect();
+      nav.scrollLeft += c.left + c.width / 2 - (n.left + n.width / 2);
+    });
   }
 
   const api = {
     level: levels[idx], data, stories: stories.stories, scenes, library, t: t[id], ui, vars,
     alive: () => alive, go, hash: `#/games/${id}/${idx + 1}`,
     say: (text, extra = {}) => siraj.say(fill(text, { ...vars, ...extra })),
-    cheer() { siraj.react('joy'); },
-    oops(extra = '') { sfx.oops(); siraj.react('shy'); siraj.say(`${pick(lines.encourage)} ${extra}`.trim()); },
+    cheer() { siraj.react('joy'); buzz(12); },
+    oops(extra = '') { sfx.oops(); buzz([18, 50, 18]); siraj.react('shy'); siraj.say(`${pick(lines.encourage)} ${extra}`.trim()); },
+    /** خطأ له درس: يقول سِراج السبب وحده بدل عبارة التشجيع العامة. */
+    teach(text, extra = {}) { sfx.oops(); buzz([18, 50, 18]); siraj.react('shy'); siraj.say(fill(text, { ...vars, ...extra })); },
     win
   };
 
@@ -210,7 +218,8 @@ async function play(el, ctx, data, id, n) {
       store.set({ games: { ...store.state.games, [id]: list }, stars: store.state.stars + gain });
     }
     paintLevels();
-    sfx.success();
+    sfx.success(); buzz([15, 60, 15, 60, 40]);
+    if (id !== 'ayah') praise();
     sparkle(board, { count: 30, power: 7 });
     await wait(reducedMotion() ? 200 : 1100);
     if (!alive) return;
@@ -246,9 +255,14 @@ async function play(el, ctx, data, id, n) {
     if (alive) { sparkle(box.querySelector('.fcard__stars'), { count: 32, power: 7 }); sfx.star(); }
   }
 
-  paintLevels();
+  // الأصوات: لا شيء عند «من الشاهد؟»، ولا أجواء عند الشهود ولا مع التلاوة، والطبيعة فيما عداها
+  hushSfx(id === 'witness');
+  if (!['witness', 'pairs', 'ayah'].includes(id)) nature(true);
+  root.addEventListener('pointerdown', e => { if (e.target.closest('button:not(:disabled), a[href], [role="button"]')) buzz(8); }, { passive: true });
+
   el.append(root);
+  paintLevels();
   start();
 
-  return () => { alive = false; if (stop) stop(); };
+  return () => { alive = false; if (stop) stop(); nature(false); stopPraise(); hushSfx(false); };
 }
