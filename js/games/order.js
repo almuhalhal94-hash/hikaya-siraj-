@@ -159,6 +159,16 @@ export default function order(board, api) {
         const wrong = arr.find((k, p) => k !== p), name = events[wrong];
         offer(byName(name), name);
       } else offer(set.story);
+      if (tries >= 2) { // بعد محاولتين: يضع سِراج أول بطاقة خاطئة في مكانها
+        await wait(900);
+        if (!api.alive() || done || drag) return;
+        const p = arr.findIndex((k, i) => k !== i);
+        if (p >= 0) {
+          move(p, p); clearMarks();
+          cards[p].classList.remove('is-gift'); void cards[p].offsetWidth; cards[p].classList.add('is-gift');
+          api.say(t.gift, { n: num(p + 1) });
+        }
+      }
       if (listenTo) setTimeout(() => api.alive() && listen.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 700);
       if (listenTo && tries === 1) setTimeout(() => api.alive() && !done && api.say(t.listen_hint), 2600);
     }
