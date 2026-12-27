@@ -1,4 +1,6 @@
 // لعبة «أين حدثت؟»: تظهر لقطة من حكاية، ويلمس الطفل مكانها على خريطة مبسّطة (جزيرة العرب وما حولها).
+// الخطأ يعلّم الاتجاه: يقول سِراج اسم المكان الذي لُمس وأين يقع المطلوب منه (الخريطة شمالها فوق).
+// names:false في المستوى: خريطة بلا أسماء، يظهر اسم المكان بعد لمسه. few عدد الأماكن المعروضة في الجولات العشوائية.
 // الأماكن والأسئلة والمستويات من content/games.json (map_places، map_questions، map_levels)؛ الخريطة رسم تقريبي بلا حدود دول.
 import { fill, html, wait } from '../core.js';
 import { thumbnail } from '../film/engine.js';
@@ -27,27 +29,30 @@ export default function map(board, api) {
   const qs = data.map_questions.filter(q => byId[q.story]);
   const pool = level.random ? choose('map', qs, level.random, q => q.story) : shuffled(qs.filter(q => level.stories.includes(q.story)));
   const places = level.places === 'all' ? data.map_places : data.map_places.filter(p => level.places.includes(p.id));
+  /** جهة b من a: شمال، أو شمال شرق إن تقارب الفرقان. */
+  const toward = (a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y, ns = dy < 0 ? 'n' : 's', ew = dx > 0 ? 'e' : 'w', x = Math.abs(dx), y = Math.abs(dy);
+    return t.dirs[x > y * 2.2 ? ew : y > x * 2.2 ? ns : ns + ew];
+  };
   let r = 0, mistakes = 0, miss = false, busy = false;
 
   const root = html(`
-    <div class="mp">
+    <div class="mp${level.names === false ? ' mp--blind' : ''}">
       <div class="wt__dots" aria-hidden="true">${'<i></i>'.repeat(pool.length)}</div>
       <figure class="mp__card"><div class="mp__art"></div><figcaption></figcaption></figure>
-      <div class="mp__frame"><svg class="mp__svg" viewBox="0 0 400 440" role="group">${MAP}<g class="mp__pins"></g></svg></div>
-      <p class="mp__why" aria-live="polite"></p>
-      <button class="btn mp__next" type="button" hidden></button>
+      <div class="mp__frame"><svg class="mp__svg" viewBox="0 0 400 440" role="group">${MAP}<g class="mp__pins"></g></svg><b class="mp__north" aria-hidden="true"></b><button class="btn mp__next" type="button" hidden></button></div>
     </div>`);
   const $ = q => root.querySelector(q);
   const dots = [...root.querySelectorAll('.wt__dots i')], pins = {};
   $('.mp__svg').setAttribute('aria-label', t.board_label);
-  $('.mp__next').textContent = t.next;
+  $('.mp__next').textContent = t.next; $('.mp__north').textContent = `▲ ${t.dirs.n}`;
   places.forEach(p => {
     const left = p.x > 300;
     const g = html(`<svg><g class="mp__pin" tabindex="0" role="button" transform="translate(${p.x} ${p.y})">
       <circle class="mp__hit" r="22"/><circle class="mp__ring" r="13"/><circle class="mp__dot" r="7"/>
       <text class="mp__name" x="${left ? -16 : 16}" y="5" text-anchor="${left ? 'start' : 'end'}"></text></g></svg>`).firstElementChild;
     g.querySelector('text').textContent = p.name;
-    g.setAttribute('aria-label', p.name);
+    g.setAttribute('aria-label', level.names === false ? t.unnamed : p.name);
     const tap = () => answer(p, g);
     g.addEventListener('click', tap);
     g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } });
@@ -61,8 +66,8 @@ export default function map(board, api) {
     $('.mp__card figcaption').textContent = st.title;
     $('.mp__card').classList.remove('is-in'); void $('.mp__card').offsetWidth; $('.mp__card').classList.add('is-in');
     Object.values(pins).forEach(g => g.classList.remove('is-right', 'is-wrong'));
-    $('.mp__why').textContent = ''; $('.mp__next').hidden = true; busy = false;
-    api.say(t.ask, { title: st.title });
+    $('.mp__next').hidden = true; busy = false;
+    api.say(level.names === false && r === 0 ? t.ask_blind : t.ask, { title: st.title });
   }
 
   async function answer(p, g) {
@@ -71,15 +76,16 @@ export default function map(board, api) {
     if (p.id !== q.place) {
       mistakes++; miss = true;
       g.classList.remove('is-wrong'); void g.getBoundingClientRect(); g.classList.add('is-wrong');
-      api.oops(t.wrong); return;
+      g.classList.add('is-known');
+      api.teach(t.wrong_dir, { here: p.name, dir: toward(p, data.map_places.find(x => x.id === q.place)) }); return;
     }
     busy = true; mark('map', q.story, !miss); miss = false;
-    g.classList.add('is-right'); sfx.star(); api.cheer();
+    g.classList.add('is-right', 'is-known'); sfx.star(); api.cheer();
     const b = g.getBoundingClientRect(); sparkle({ x: b.left + b.width / 2, y: b.top + b.height / 2 }, { count: 14, power: 4 });
-    $('.mp__why').textContent = q.why; api.say(q.why);
+    api.say(q.why);
     if (r === pool.length - 1) {
       dots.forEach(d => d.classList.add('is-done'));
-      await wait(1600); if (!api.alive()) return;
+      await wait(3200); if (!api.alive()) return;
       api.win(mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1); return;
     }
     $('.mp__next').hidden = false; $('.mp__next').focus({ preventScroll: true });

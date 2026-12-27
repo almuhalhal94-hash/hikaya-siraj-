@@ -1,117 +1,136 @@
-// لعبة «من الشاهد؟»: وضع الاختيار (الشاهد يسأل عن قصته) ووضع البطاقات المقلوبة (طابق الشاهد بقصته).
-import { fill, html, num, wait } from '../core.js';
+// لعبة «من الشاهد؟»، ثلاثة أوضاع (mode في witness_levels):
+// pick: الشاهد يسأل عن حكايته. dark: الشاهد مخبوء في الظلام، ويكشفه الطفل بنور الفانوس تحت إصبعه ثم يسمّيه.
+// image: تُذكر الحكاية ويختار الطفل شاهدها من الصور.
+// اللعبة صامتة (لا أصوات عند الشهود، طلب أ. طلال)، والاهتزاز والحركة بدل الصوت.
+import { content, fill, html, wait } from '../core.js';
 import { thumbnail } from '../film/engine.js';
+import { ART } from '../film/witness-art.js';
 import { sparkle } from '../sky.js';
-import { sfx } from '../audio.js';
 import { shuffled } from './order.js';
 import { choose as pickFor, mark } from './memory.js';
 
+// شهود متشابهو الرسم: لا يجتمعون في سؤال واحد
+const LOOKS = [['cave', 'kahf', 'peak', 'uhud', 'valley', 'earth', 'trench', 'shore'], ['well', 'zamzam'], ['pleiades', 'meteor'], ['lamp', 'candle'],
+  ['wall', 'oldwall', 'dam', 'palace', 'mosque', 'suffa', 'hijr', 'radm', 'aqsa'], ['sun', 'dawn'], ['sea', 'river'], ['door', 'mihrab', 'musalla'],
+  ['suhuf', 'mushaf'], ['blanket', 'cloth', 'burda', 'khimar'], ['sheep', 'ram'], ['wind', 'cloud'], ['cup', 'bowl', 'jar', 'ewer', 'qirba'], ['rock', 'pebble', 'millstone'], ['trunk', 'reed', 'palm']];
+const look = a => { const i = LOOKS.findIndex(l => l.includes(a)); return i < 0 ? a : i; };
+
+// كلمة مشتركة بين اسم الشاهد والجواب تفضح الجواب («عصا موسى» ← «قصة موسى»)
+const COMMON = new Set(['قصة', 'عليه', 'عليها', 'السلام', 'رضي', 'الله', 'عنه', 'عنها', 'عنهما', 'بن', 'بنت', 'ابن', 'من', 'في', 'ﷺ']);
+const words = s => s.replace(/[\u064b-\u0652\u0670]/g, '').replace(/[أإآ]/g, 'ا').split(/\s+/).filter(w => !COMMON.has(w)).map(w => w.replace(/^(وال|بال|ال|لل)/, ''));
+const gives = it => { const a = new Set(words(it.answer)); return words(it.witness).some(w => a.has(w)); };
+
+const figure = art => { const a = ART[art]; return a ? `<svg class="wt__fig" viewBox="0 0 200 200" style="--wt-skin:${a.skin};--wt-ink:${a.ink}" aria-hidden="true">${a.svg}</svg>` : ''; };
+
 export default function witness(board, api) {
-  return api.level.mode === 'pairs' ? pairs(board, api) : choose(board, api);
-}
-
-/** صورة الشاهد: لقطة من فيلم قصته (بلا أشخاص). */
-function art(item, scenes) {
-  const dir = scenes[item.story];
-  const spec = dir?.scenes?.[dir.thumb || 0];
-  return spec ? thumbnail(spec) : '<div class="wt__noart"></div>';
-}
-
-// ——— وضع الاختيار ———
-function choose(board, api) {
-  const { level, data, t, scenes } = api;
-  const rounds = pickFor('witness', data.who_is_witness, level.count || 5, it => it.story);
-  let r = 0, mistakes = 0, miss = false, busy = false;
+  const { level, data, t, scenes } = api, mode = level.mode || 'pick';
+  let alive = true, rounds = [], r = 0, mistakes = 0, miss = false, busy = false, arts = {};
 
   const root = html(`
-    <div class="wt">
-      <div class="wt__dots" aria-hidden="true">${'<i></i>'.repeat(rounds.length)}</div>
-      <figure class="wt__who"><div class="wt__art"></div><figcaption></figcaption></figure>
+    <div class="wt wt--${mode}">
+      <div class="wt__dots" aria-hidden="true"></div>
+      ${mode === 'image' ? '<p class="wt__q"></p>' : '<figure class="wt__who"><div class="wt__art"></div><figcaption></figcaption></figure>'}
       <div class="wt__opts"></div>
     </div>`);
-  const who = root.querySelector('.wt__who'), opts = root.querySelector('.wt__opts'), dots = [...root.querySelectorAll('.wt__dots i')];
+  const $ = q => root.querySelector(q), who = $('.wt__who'), opts = $('.wt__opts');
+  let dots = [];
+  board.append(root);
+
+  content('catalog').then(({ stories }) => {
+    if (!alive) return;
+    stories.forEach(s => { arts[s.id] = s.art; });
+    let pool = data.who_is_witness.filter(it => ART[arts[it.story]]);
+    if (mode === 'pick') pool = pool.filter(it => !gives(it));
+    if (mode === 'dark') { // رسم واحد لكل شاهد، واسم قصير يُقرأ بسرعة
+      const seen = new Set();
+      pool = shuffled(pool).filter(it => it.witness.length <= 18 && !seen.has(arts[it.story]) && seen.add(arts[it.story]));
+    }
+    rounds = pickFor('witness', pool, level.count || 5, it => it.story);
+    $('.wt__dots').innerHTML = '<i></i>'.repeat(rounds.length);
+    dots = [...root.querySelectorAll('.wt__dots i')];
+    show();
+  });
+
+  /** شهود آخرون للاختيار بينهم، برسوم لا تشبه الصحيح ولا بعضها. */
+  function others(item, n) {
+    const used = new Set([look(arts[item.story])]), out = [];
+    for (const it of shuffled(data.who_is_witness)) {
+      const a = arts[it.story];
+      if (!ART[a] || used.has(look(a)) || it.answer === item.answer || (mode === 'dark' && it.witness.length > 18)) continue;
+      used.add(look(a)); out.push(it);
+      if (out.length === n) break;
+    }
+    return out;
+  }
 
   function show() {
-    const item = rounds[r];
+    const item = rounds[r], n = level.options || 3;
     dots.forEach((d, k) => { d.classList.toggle('is-done', k < r); d.classList.toggle('is-now', k === r); });
-    who.querySelector('.wt__art').innerHTML = art(item, scenes);
-    who.querySelector('figcaption').textContent = item.witness;
-    who.classList.remove('is-in'); void who.offsetWidth; who.classList.add('is-in');
-    opts.textContent = '';
-    shuffled([item.answer, ...item.wrong.slice(0, Math.max((level.options || 2) - 1, 1))]).forEach((text, k) => {
-      const b = html(`<button class="wt__opt" type="button" style="--i:${k}"></button>`);
-      b.textContent = text;
-      b.addEventListener('click', () => answer(b, text === item.answer));
-      opts.append(b);
-    });
-    api.say(t.ask, { witness: item.witness });
+    busy = false; miss = false; opts.textContent = '';
+    if (mode === 'image') {
+      const q = $('.wt__q');
+      q.textContent = item.answer; q.classList.remove('is-in'); void q.offsetWidth; q.classList.add('is-in');
+      shuffled([item, ...others(item, n - 1)]).forEach((it, k) => option(k, it === item, it.witness, figure(arts[it.story])));
+      api.say(t.ask_image);
+      return;
+    }
+    const dir = scenes[item.story], spec = dir?.scenes?.[dir.thumb || 0];
+    $('.wt__art').innerHTML = (spec ? thumbnail(spec) : '<div class="wt__noart"></div>') + figure(arts[item.story]);
+    $('figcaption').textContent = mode === 'dark' ? '' : item.witness;
+    who.classList.remove('is-in', 'is-lit'); void who.offsetWidth; who.classList.add('is-in');
+    if (mode === 'dark') {
+      who.style.setProperty('--r', `${level.radius || 70}px`);
+      who.style.setProperty('--lx', '50%'); who.style.setProperty('--ly', '112%');
+      shuffled([item, ...others(item, n - 1)]).forEach((it, k) => option(k, it === item, it.witness));
+      api.say(t.ask_dark);
+    } else {
+      shuffled([item.answer, ...item.wrong.slice(0, Math.max(n - 1, 1))]).forEach((text, k) => option(k, text === item.answer, text));
+      api.say(t.ask, { witness: item.witness });
+    }
+  }
+
+  function option(k, ok, label, pic = '') {
+    const b = html(`<button class="wt__opt${pic ? ' wt__opt--pic' : ''}" type="button" style="--i:${k}">${pic}<span></span></button>`);
+    b.querySelector('span').textContent = label;
+    b.addEventListener('click', () => answer(b, ok));
+    if (ok) b.dataset.ok = '1';
+    opts.append(b);
   }
 
   async function answer(btn, ok) {
     if (busy || btn.disabled) return;
+    const item = rounds[r];
     if (!ok) {
       mistakes++; miss = true; btn.disabled = true; btn.classList.add('is-wrong');
-      api.oops();
+      const left = [...opts.children].filter(b => !b.disabled);
+      if (left.length > 1) api.oops(mode === 'dark' ? t.look_more : ''); else api.teach(t.last_one);
+      if (left.length === 1) left[0].classList.add('is-hint');
       return;
     }
     busy = true;
-    mark('witness', rounds[r].story, !miss); miss = false;
-    btn.classList.add('is-right'); who.classList.add('is-glow');
-    sfx.star(); api.cheer(); sparkle(btn, { count: 14, power: 4 });
-    await wait(1000);
-    if (!api.alive()) return;
-    who.classList.remove('is-glow');
-    if (++r < rounds.length) { busy = false; show(); }
+    mark('witness', item.story, !miss);
+    btn.classList.add('is-right'); who?.classList.add('is-glow', 'is-lit');
+    if (mode === 'dark') { $('figcaption').textContent = item.witness; api.say(t.lit, { witness: item.witness, story: item.answer }); }
+    if (mode === 'image') { opts.classList.add('is-told'); api.say(t.lit, { witness: item.witness, story: item.answer }); }
+    api.cheer(); sparkle(btn, { count: 14, power: 4 });
+    await wait(mode === 'pick' ? 1000 : 2300);
+    if (!alive || !api.alive()) return;
+    who?.classList.remove('is-glow'); opts.classList.remove('is-told');
+    if (++r < rounds.length) show();
     else { dots.forEach(d => { d.classList.add('is-done'); d.classList.remove('is-now'); }); api.win(mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1); }
   }
 
-  board.append(root);
-  show();
-}
-
-// ——— وضع البطاقات المقلوبة ———
-function pairs(board, api) {
-  const { level, data, t, scenes } = api;
-  const set = pickFor('witness', data.who_is_witness, level.count || 6, it => it.story);
-  const deck = shuffled(set.flatMap((item, k) => [{ k, item, side: 'w' }, { k, item, side: 's' }]));
-  let open = [], matched = 0, misses = 0, busy = false;
-
-  const root = html(`<div class="wt wt--pairs"><div class="wt__grid${deck.length > 8 ? ' wt__grid--many' : ''}"></div></div>`);
-  const grid = root.querySelector('.wt__grid');
-  deck.forEach((c, i) => {
-    const b = html(`
-      <button class="wt__flip" type="button" style="--i:${i}">
-        <span class="wt__face wt__face--back"></span>
-        <span class="wt__face wt__face--front wt__face--${c.side}">${c.side === 'w' ? `<span class="wt__art">${art(c.item, scenes)}</span>` : ''}<b></b></span>
-      </button>`);
-    b.querySelector('b').textContent = c.side === 'w' ? c.item.witness : c.item.answer;
-    const label = () => b.setAttribute('aria-label', b.classList.contains('is-open') ? b.querySelector('b').textContent : `${t.card_back} ${num(i + 1)}`);
-    label();
-    b.addEventListener('click', async () => {
-      if (busy || b.classList.contains('is-open')) return;
-      b.classList.add('is-open'); label(); sfx.flip();
-      open.push({ c, b, label });
-      if (open.length < 2) return;
-      const [x, y] = open; open = [];
-      if (x.c.k === y.c.k) {
-        matched++;
-        await wait(380);
-        if (!api.alive()) return;
-        [x, y].forEach(o => { o.b.classList.add('is-match'); o.b.disabled = true; sparkle(o.b, { count: 9, power: 3 }); });
-        sfx.star(); api.cheer();
-        mark('witness', x.c.item.story, true);
-        if (matched === set.length) api.win(misses <= set.length ? 3 : misses <= set.length * 2 ? 2 : 1);
-      } else {
-        busy = true; misses++;
-        await wait(1100);
-        if (!api.alive()) return;
-        [x, y].forEach(o => { o.b.classList.remove('is-open'); o.label(); });
-        sfx.oops(); busy = false;
-      }
+  if (mode === 'dark') { // النور يتبع الإصبع، والأسهم للوحة المفاتيح
+    const at = { x: 0.5, y: 1.1 };
+    const paint = () => { who.style.setProperty('--lx', `${at.x * 100}%`); who.style.setProperty('--ly', `${at.y * 100}%`); };
+    const move = e => { const b = who.getBoundingClientRect(); at.x = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)); at.y = Math.min(1, Math.max(0, (e.clientY - b.top) / b.height)); paint(); };
+    who.tabIndex = 0; who.setAttribute('role', 'application'); who.setAttribute('aria-label', t.dark_label);
+    who.addEventListener('pointerdown', e => { who.setPointerCapture(e.pointerId); move(e); });
+    who.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons || e.pressure) move(e); });
+    who.addEventListener('keydown', e => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return;
+      e.preventDefault(); at.x = Math.min(1, Math.max(0, at.x + d[0] * 0.08)); at.y = Math.min(1, Math.max(0, at.y + d[1] * 0.12)); paint();
     });
-    grid.append(b);
-  });
-
-  board.append(root);
-  api.say(t.intro_pairs);
+  }
+  return () => { alive = false; };
 }

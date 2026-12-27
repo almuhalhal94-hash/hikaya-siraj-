@@ -1,4 +1,6 @@
 // لعبة «متاهات الرحلات» (الهجرة، موسى إلى مدين، ذو القرنين، الحج): متاهة مولَّدة ببذرة ثابتة، يقود فيها الطفل الفانوس من البداية إلى النهاية مرورًا بالمحطة.
+// المحطات قد تكون أكثر من واحدة ولها ترتيب (مثل منى ثم عرفات ثم مزدلفة): من وصل إلى محطة قبل أوانها يدلّه سِراج على التي قبلها.
+// hidden في المستوى: الأماكن لا تظهر حتى يكشفها نور الفانوس.
 // لا يُرسم فيها أحد: الفانوس وحده يتحرك، والأماكن رموز بلا أشخاص.
 import { fill, html, wait } from '../core.js';
 import { sparkle } from '../sky.js';
@@ -12,7 +14,7 @@ function rng(seed) { // mulberry32
 }
 
 /** يولّد متاهة كاملة (DFS) ثم يفتح loops جدارًا إضافيًّا لتسهيلها. */
-export function build({ cols, rows, seed = 1, loops = 0 }) {
+export function build({ cols, rows, seed = 1, loops = 0, far = false }, count = 1) {
   const rand = rng(seed), N = cols * rows, open = new Set();
   const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   const near = i => {
@@ -47,7 +49,21 @@ export function build({ cols, rows, seed = 1, loops = 0 }) {
     const score = Math.min(dS[i], dE[i]) + (deadEnd ? 2 : 0);
     if (score > bestScore) { bestScore = score; stopCell = i; }
   }
-  return { cols, rows, N, near, can, dist, start, end, stop: stopCell, shortest: dS[stopCell] + dE[stopCell] };
+  // محطات إضافية: كل واحدة أبعد ما تكون عن البداية والنهاية وما قبلها. far: الأبعد عن البداية تُزار أولًا
+  const stops = [stopCell], from = [dS, dE, dist(stopCell)];
+  while (stops.length < count) {
+    let b = -1, bs = -1;
+    for (let i = 1; i < N - 1; i++) {
+      if (stops.includes(i) || dS[i] < 0) continue;
+      const score = Math.min(...from.map(d => d[i])) + (near(i).filter(j => can(i, j)).length === 1 ? 1 : 0);
+      if (score > bs) { bs = score; b = i; }
+    }
+    stops.push(b); from.push(dist(b));
+  }
+  if (count > 1) stops.sort((a, b) => (far ? dS[b] - dS[a] : dS[a] - dS[b]));
+  let shortest = 0, at = start;
+  for (const s of [...stops, end]) { shortest += dist(at)[s]; at = s; }
+  return { cols, rows, N, near, can, dist, start, end, stops, shortest };
 }
 
 const ICON = {
@@ -61,6 +77,11 @@ const TRIPS = {
     start: `<path d="M-20 18v-22h40v22z" fill="#d9b36a" stroke="#8f6b22" stroke-width="2"/><path d="M-22-4h44" stroke="#8f6b22" stroke-width="3"/><path d="M-6 18v-12h12v12z" fill="#3d2a1c"/><path d="M-24 22q12-5 24 0t24 0" fill="none" stroke="#4fa3d1" stroke-width="3" stroke-linecap="round"/>`,
     stop: `<ellipse cy="12" rx="18" ry="7" fill="#6b5a44" stroke="#a8946a" stroke-width="2"/><ellipse class="mz__cave" cy="11" rx="11" ry="4"/><path d="M-14 10v-22M14 10v-22M-17-12h34" stroke="#8f6b22" stroke-width="3" stroke-linecap="round"/><path d="M0-12v14" stroke="#e8d3a2" stroke-width="1.5"/>`,
     end: `<path d="M-20 20v-24l20-12 20 12v24z" fill="#c98f4a" stroke="#8f6b22" stroke-width="2" stroke-linejoin="round"/><path d="M-5 20v-12h10v12z" fill="#3d2a1c"/><rect x="8" y="-2" width="7" height="7" fill="#ffcf6b"/>`
+  },
+  tur: {
+    start: `<ellipse cy="12" rx="18" ry="7" fill="#6b5a44" stroke="#a8946a" stroke-width="2"/><ellipse class="mz__cave" cy="11" rx="11" ry="4"/><path d="M-14 10v-22M14 10v-22M-17-12h34" stroke="#8f6b22" stroke-width="3" stroke-linecap="round"/>`,
+    stop: `<path d="M-26 20L-6-16q6-8 12 0L26 20z" fill="#6b5a44" stroke="#a8946a" stroke-width="2" stroke-linejoin="round"/><circle class="mz__cave" cx="0" cy="-8" r="6"/>`,
+    end: `<path d="M-20 18v-22h40v22z" fill="#d9b36a" stroke="#8f6b22" stroke-width="2"/><path d="M-22-4h44" stroke="#8f6b22" stroke-width="3"/><path d="M-6 18v-12h12v12z" fill="#3d2a1c"/><path d="M-24 22q12-5 24 0t24 0" fill="none" stroke="#4fa3d1" stroke-width="3" stroke-linecap="round"/>`
   },
   dq: {
     start: `<path d="M-24 14h48" stroke="#4fa3d1" stroke-width="4"/><path d="M-13 13a13 13 0 0 1 26 0z" fill="#ff8a4a"/><path d="M-20 20h40" stroke="#2a6ab0" stroke-width="3" stroke-dasharray="6 4"/>`,
@@ -76,12 +97,26 @@ const TRIPS = {
 
 const LANTERN = `<circle class="mz__halo" r="24"/><circle cy="-19" r="3" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M-8-9q8-13 16 0z" fill="#c9a24a"/><path d="M-9-9H9q7 11 0 22H-9q-7-11 0-22z" fill="#ffd77a" stroke="#c9a24a" stroke-width="2"/><ellipse class="mz__flame" cy="3" rx="4" ry="7" fill="#fff4cf"/><path d="M-7 13H7l-2 5h-10z" fill="#c9a24a"/>`;
 
+// المحطة الثانية في الرحلات ذات المحطتين: مسجد قباء، ومزدلفة (ليل ونجوم وحصى)
+const STOP2 = {
+  quba: `<path d="M-20 18v-20h40v20z" fill="#e8d3a2" stroke="#8f6b22" stroke-width="2"/><path d="M-12-2q12-20 24 0z" fill="#8fe0b0" stroke="#2f7d5a" stroke-width="2"/><path class="mz__cave" d="M-5 18v-9q5-6 10 0v9z"/>`,
+  muzdalifa: `<path d="M-24 18q10-12 24-10t24 10z" fill="#54618f" stroke="#8fa6dc" stroke-width="2"/><path d="M8-20a10 10 0 1 0 8 15 8 8 0 0 1-8-15z" fill="#fff4cf"/><circle class="mz__cave" cx="-8" cy="12" r="4"/><circle cx="4" cy="14" r="2.5" fill="#d9c8a0"/><circle cx="12" cy="13" r="2" fill="#d9c8a0"/>`
+};
+
 export default function maze(board, api) {
   const { level, data, t } = api, cfg = data.hijra_maze, trip = cfg.trips?.[level.trip] || cfg, icons = TRIPS[level.trip] || ICON;
-  const m = build(level), { cols, rows } = m;
-  const names = { start: trip.start, stop: trip.stops[0], end: trip.end, trip: trip.title || t.hijra };
+  const stopNames = (trip.stops || []).slice(0, level.stops || 1);
+  const m = build(level, stopNames.length), { cols, rows } = m;
+  const names = { start: trip.start, stop: stopNames.join(t.then), end: trip.end, trip: trip.title || t.hijra };
   const W = cols * U + PAD * 2, Ht = rows * U + PAD * 2;
   const xy = i => [PAD + (i % cols) * U + U / 2, PAD + Math.floor(i / cols) * U + U / 2];
+
+  // محطات الطريق بترتيبها: [{ k, name, cell, icon }]
+  const points = [
+    { k: 'start', name: trip.start, cell: m.start, icon: icons.start },
+    ...stopNames.map((name, i) => ({ k: `stop${i}`, name, cell: m.stops[i], icon: i ? STOP2[trip.stop2] : icons.stop })),
+    { k: 'end', name: trip.end, cell: m.end, icon: icons.end }
+  ];
 
   let walls = '';
   for (let i = 0; i < m.N; i++) {
@@ -90,11 +125,11 @@ export default function maze(board, api) {
     if (c > 0 && !m.can(i, i - 1)) walls += `M${x} ${y}v${U}`;
   }
   const cells = Array.from({ length: m.N }, (_, i) => { const [x, y] = xy(i); return { x, y }; });
-  const place = (kind, i) => `<g class="mz__place mz__place--${kind}" transform="translate(${cells[i].x} ${cells[i].y})"><circle class="mz__ring" r="27"/>${icons[kind]}</g>`;
+  const place = ({ k, cell, icon }) => `<g class="mz__place mz__place--${k}${level.hidden && k !== 'start' ? ' is-hid' : ''}" transform="translate(${cells[cell].x} ${cells[cell].y})"><circle class="mz__ring" r="27"/>${icon}</g>`;
 
   const root = html(`
     <div class="mz${level.dark ? ' mz--dark' : ''}">
-      <ol class="mz__route">${['start', 'stop', 'end'].map(k => `<li data-k="${k}"><i></i><span></span></li>`).join('')}</ol>
+      <ol class="mz__route">${points.map(p => `<li data-k="${p.k}"><svg viewBox="-30 -30 60 60" aria-hidden="true">${p.icon}</svg><span></span></li>`).join('')}</ol>
       <div class="mz__frame" style="--ratio:${(W / Ht).toFixed(4)}">
         <svg class="mz__svg" viewBox="0 0 ${W} ${Ht}" tabindex="0" role="application">
           <rect class="mz__floor" x="${PAD}" y="${PAD}" width="${cols * U}" height="${rows * U}" rx="10"/>
@@ -102,7 +137,7 @@ export default function maze(board, api) {
           <path class="mz__walls" d="${walls}"/>
           <rect class="mz__edge" x="${PAD}" y="${PAD}" width="${cols * U}" height="${rows * U}" rx="10"/>
           ${level.dark ? `<g class="mz__fog">${cells.map(c => `<rect x="${c.x - U / 2 - 0.6}" y="${c.y - U / 2 - 0.6}" width="${U + 1.2}" height="${U + 1.2}"/>`).join('')}</g>` : ''}
-          ${place('start', m.start)}${place('stop', m.stop)}${place('end', m.end)}
+          ${points.map(place).join('')}
           <g class="mz__lantern"><g class="mz__body">${LANTERN}</g></g>
         </svg>
       </div>
@@ -112,16 +147,19 @@ export default function maze(board, api) {
   const route = k => root.querySelector(`.mz__route [data-k="${k}"]`);
   const placeEl = k => root.querySelector(`.mz__place--${k}`);
   svg.setAttribute('aria-label', t.board_label);
-  ['start', 'stop', 'end'].forEach(k => { route(k).querySelector('span').textContent = names[k]; });
+  points.forEach(p => { route(p.k).querySelector('span').textContent = p.name; });
   route('start').classList.add('is-on');
 
-  let pos = m.start, steps = 0, visitedStop = false, done = false, warned = false, down = false;
+  let pos = m.start, steps = 0, next = 1, done = false, warned = -1, down = false;
+  const markNext = () => root.querySelectorAll('.mz__route li').forEach((li, i) => li.classList.toggle('is-next', i === next));
+  markNext();
 
   function reveal() {
     if (!fog.length) return;
     const near2 = new Set([pos]);
     for (const a of m.near(pos)) if (m.can(pos, a)) { near2.add(a); for (const b of m.near(a)) if (m.can(a, b)) near2.add(b); }
     near2.forEach(i => fog[i].classList.add('is-clear'));
+    points.forEach(p => { if (near2.has(p.cell)) placeEl(p.k).classList.remove('is-hid'); });
   }
   function paint() {
     lantern.style.transform = `translate(${cells[pos].x}px, ${cells[pos].y}px)`;
@@ -132,15 +170,17 @@ export default function maze(board, api) {
   function step(to) {
     if (done || !m.can(pos, to)) return false;
     pos = to; steps++; paint(); sfx.step();
-    if (pos === m.stop && !visitedStop) {
-      visitedStop = true;
-      route('stop').classList.add('is-on'); placeEl('stop').classList.add('is-on'); placeEl('end').classList.add('is-ready');
-      sfx.glow(); api.cheer(); sparkle(placeEl('stop'), { count: 14, power: 4 });
-      api.say(t.at_stop, names);
-    } else if (pos === m.end) {
-      if (visitedStop) finish();
-      else if (!warned) { warned = true; api.oops(fill(t.need_stop, names)); }
-    } else if (pos !== m.end) warned = false;
+    const i = points.findIndex(p => p.cell === pos), p = points[i];
+    if (i < 1 || i < next) { if (i < 0) warned = -1; return true; }
+    if (i === next) {
+      if (p.k === 'end') { finish(); return true; }
+      next++; markNext();
+      route(p.k).classList.add('is-on'); placeEl(p.k).classList.add('is-on'); placeEl(points[next].k).classList.add('is-ready');
+      sfx.glow(); api.cheer(); sparkle(placeEl(p.k), { count: 14, power: 4 });
+      api.say(t.at_stop, { stop: p.name, end: points[next].name });
+    } else if (warned !== i) { // وصل قبل أوانها: الترتيب هو الدرس
+      warned = i; api.teach(t.need_stop, { here: p.name, stop: points[next].name });
+    }
     return true;
   }
 
@@ -151,7 +191,8 @@ export default function maze(board, api) {
     fog.forEach(f => f.classList.add('is-clear'));
     await wait(350);
     if (!api.alive()) return;
-    api.win(steps <= m.shortest * 1.25 + 2 ? 3 : steps <= m.shortest * 2 ? 2 : 1);
+    const slack = level.hidden ? 1.9 : level.dark ? 1.5 : 1.25; // في الظلام يُستكشف الطريق أولًا
+    api.win(steps <= m.shortest * slack + 2 ? 3 : steps <= m.shortest * slack * 1.6 ? 2 : 1);
   }
 
   function bump() { lantern.classList.remove('is-bump'); void lantern.getBoundingClientRect(); lantern.classList.add('is-bump'); }
@@ -183,5 +224,5 @@ export default function maze(board, api) {
 
   board.append(root);
   paint();
-  api.say(level.dark ? t.intro_dark : t.intro, names);
+  api.say(level.hidden ? t.intro_hidden : level.dark ? t.intro_dark : t.intro, names);
 }
