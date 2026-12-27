@@ -137,33 +137,36 @@ const seg = (v, a, b) => { // مدى المسموع المقابل لأصوات 
 // اللحن الجلي: حركة مكان حركة، وحركة على ساكن، وشدّة متروكة، وحرف مكان حرف. لا يُحكم إلا إذا تيقّن النموذج مما سمع
 // ولم يسمع أثرًا للصحيح (got: ثقته بالمسموع، not: أعلى احتمال للصحيح في الموضع نفسه). الحدود مضبوطة على تسجيلات قرّاء يخطئون وعلى تلاوة العفاسي (انظر CLAUDE.md)
 const LONG_OF = { 'َ': 'ا', 'ُ': 'ۥ', 'ِ': 'ۦ' }, short = c => SHORT_OF[c] || c;
-const SURE = { got: 0.9, not: 0.03 }, STRICT = { got: 0.97, not: 0.005 };
+const SURE = { got: 0.9, not: 0.03 }, STRICT = { got: 0.97, not: 0.005 }, HALF = { got: 0.6, not: 0.0005 };
 const swapLimit = (s, k, want, got) => {
   const on = s[k - 1], next = s[k + 1];
   if (want === 'ُ' && got === 'ِ' && next === 'ي') return null; // «الغُيوب»: تُسمع كسرة عند كثير ممن يقرؤها صحيحة، وهي قراءة متواترة لغير حفص
   if (want === 'ِ' && got === 'َ' && on === 'ع') return { got: 0.995, not: 0.0005 }; // «عِلم»: العين تفتح الكسرة بعدها
+  if (want === 'ِ' && on === 'ء' && s[k - 2] === 'َ') return { ...SURE }; // «وَإِيّاك»: كسرة خفيّة بين فتحتين، فلا يكفي فيها نصف الثقة
   return want === 'َ' && ((next === 'ي' && got === 'ِ') || (next === 'و' && got === 'ُ')) ? STRICT : SURE; // اللين: «عَليهم» و«قَوم»
 };
 function clearMistake(v, S) {
   const { s, map } = v, H = S.heard, p = S.p, stop = v.f & 1;
   const odds = (c, i) => isV(c) ? Math.max(S.peak(short(c), i, i), S.peak(LONG_OF[short(c)], i, i)) : S.peak(c, i, i);
+  // قد تقع الحركة بين إطارين فتنقسم ثقته بينهما: يكفي نصفها ما دام لا أثر للصحيح ألبتة
+  const clear = (i, c, lim) => { const no = odds(c, i); return (p[i] >= lim.got && no <= lim.not) || (lim === SURE && p[i] >= HALF.got && no <= HALF.not); };
   for (let k = 0; k < s.length; k++) {
     const c = s[k], i = map[k]; if (s[k - 1] === c || i < 0) continue;
     const h = H[i], end = k === s.length - 1;
     if (isV(c)) {
       if (!isV(h) || short(h) === short(c)) continue;
-      const lim = swapLimit(s, k, short(c), short(h)); if (!lim || p[i] < lim.got || odds(c, i) > lim.not) continue;
+      const lim = swapLimit(s, k, short(c), short(h)); if (!lim || !clear(i, c, lim)) continue;
       return { t: 'vowel', want: short(c), got: short(h), on: s[k - 1] || '', end, k, i };
     }
     if (isV(h) || c === 'ڇ' || c === 'ۜ') continue;
     // الشدّة: حرف مشدّد بين حركتين سُمع خفيفًا، وزمنه زمن الحرف الواحد
-    if (h === c && k && s[k + 1] === c && !'نم'.includes(c) && isV(s[k + 2] || '') && isV(H[i - 1] || '') && isV(H[i + 1] || '') && p[i] > 0.97 && S.t[i + 1] - S.t[i - 1] < 0.3) return { t: 'shadda', on: c, k, i };
+    if (h === c && k && s[k + 1] === c && !'نم'.includes(c) && isV(s[k + 2] || '') && isV(H[i - 1] || '') && isV(H[i + 1] || '') && p[i] > 0.8 && S.t[i + 1] - S.t[i - 1] < 0.3) return { t: 'shadda', on: c, k, i };
   }
   const joined = stop ? forms(S.words[v.w])[v.f - 1].s : s, tail = joined[joined.length - 1];
   for (const [j, i] of v.extra) { // حركة على ساكن
     const h = H[i], a = s[j - 1], b = s[j] === 'ڇ' && j === s.length - 1 ? '' : s[j]; if (!isV(h) || !a || isV(a) || (b && isV(b)) || !(p[i - 1] > 0.8) || isV(H[i - 1])) continue;
     if (!b && isV(tail)) { // آخرها متحرك في الوصل وقد وصلها بحركة أخرى: «الحمدَ لله»
-      if (short(h) === short(tail) || p[i] < SURE.got || odds(tail, i) > SURE.not || (v.final && 'قطبجدڇ'.includes(a))) continue; // نبرة القلقلة عند الوقف تشبه الحركة
+      if (short(h) === short(tail) || !clear(i, tail, SURE) || (v.final && 'قطبجدڇ'.includes(a))) continue; // نبرة القلقلة عند الوقف تشبه الحركة
       return { t: 'vowel', want: short(tail), got: short(h), on: a === 'ڇ' ? s[j - 2] : a, end: true, k: j - 1, i };
     }
     if ('قطبجدڇ'.includes(a) || p[i] < 0.95 || (b ? !(p[i + 1] > 0.8) : v.w === S.lastW)) continue;

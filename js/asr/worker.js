@@ -7,7 +7,7 @@ import { Session } from './session.js';
 ort.env.wasm.wasmPaths = new URL('../../assets/vendor/ort/', import.meta.url).href;
 ort.env.wasm.numThreads = 1;
 
-const CACHE = 'siraj-asr-2'; // الاسم نفسه في tasmee.js
+const CACHE = 'siraj-asr-3'; // الاسم نفسه في tasmee.js
 let model = null, session = null;
 
 // التحميل مع نسبة التقدّم، ومن ذاكرة المتصفح إن سبق
@@ -23,10 +23,13 @@ async function grab(url, onBytes) {
   return buf.buffer;
 }
 
-const riwaya = () => new ort.Tensor('int64', BigInt64Array.from([0n]), [1]); // حفص عن عاصم
-async function run(mel, F) {
-  const r = await model.run({ mel: new ort.Tensor('float32', mel, [1, 80, F]), riwaya: riwaya() });
-  return { lp: r.logprobs.data, tf: r.tafkhim.data, T: r.logprobs.dims[1] };
+const int = n => new ort.Tensor('int64', BigInt64Array.from([BigInt(n)]), [1]);
+/** مدخل النموذج كما يجهّزه ear.js: آخر الصوت وذاكرة ما قبله */
+async function run({ mel, F, at, skip, past, P }) {
+  const feeds = { mel: new ort.Tensor('float32', mel, [1, 80, F]), riwaya: int(0), at: int(at), skip: int(skip) }; // riwaya 0: حفص عن عاصم
+  past.forEach((b, i) => { feeds[`p${'kv'[i & 1]}${i >> 1}`] = new ort.Tensor('float32', b, [1, P, 512]); });
+  const r = await model.run(feeds);
+  return { lp: r.logprobs.data, tf: r.tafkhim.data, kv: r.kv.data, T: r.logprobs.dims[1] };
 }
 
 async function load({ url, total }) {
@@ -34,9 +37,9 @@ async function load({ url, total }) {
   const buf = await grab(url, n => { done += n; const now = Date.now(); if (now - last > 120) { last = now; postMessage({ type: 'progress', done, total }); } });
   postMessage({ type: 'progress', done: total, total, stage: 'init' });
   model = await ort.InferenceSession.create(new Uint8Array(buf), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
-  await run(new Float32Array(80 * 100).fill(-1), 100); // تسخين: أول قراءة أبطأ من غيرها
+  await run({ mel: new Float32Array(80 * 100).fill(-1), F: 100, at: 0, skip: 0, P: 0, past: Array(12).fill(new Float32Array(0)) }); // تسخين: أول قراءة أبطأ من غيرها
   session = new Session(run, m => postMessage(m));
-  caches.delete('siraj-asr-1').catch(() => {}); // النموذج القديم
+  ['siraj-asr-1', 'siraj-asr-2'].forEach(k => caches.delete(k).catch(() => {})); // النماذج القديمة
 }
 
 onmessage = async ({ data }) => {

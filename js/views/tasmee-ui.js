@@ -141,13 +141,23 @@ export function tasmee(ctx) {
     if (m.type === 'error') { setSay(t.rec_fail, 3000); return; }
     if (m.type === 'seeking') { if (m.times > 1) setSay(t.rec_seek, 4000); return; } // المايك يعمل، والمتابعة تبحث عن الموضع
     if (m.lost) { setSay(fill(t.rec_lost, { a: num(words[Math.min(p, words.length - 1)].k + 1) }), 3000); return; }
+    if (m.quick?.length) { mark(m.quick); paintCount(); } // خطأ بيّن: يظهر والقارئ ما زال في الكلمة التالية
     m.live.forEach(i => elOf(i).classList.add('is-said')); // تنكشف فورًا، والحكم بعد لحظة
     if (!m.words.length && !m.miss.length && !m.final) { if (m.live.length) follow(m.live[m.live.length - 1]); return; }
-    let fixed = 0; const fresh = [], wrong = [], left = new Set(m.miss);
+    const left = new Set(m.miss);
     // وهو ينظر في المصحف يقرأ ما شاء: آية لم يقرأ منها شيئًا ليست خطأ، أما غيبًا فهي آية نسيها
     if (!blind) [...new Set(m.miss.map(i => words[i].k))].forEach(k => { const all = words.flatMap((w, i) => w.k === k ? [i] : []); if (all.every(i => left.has(i))) all.forEach(i => left.delete(i)); });
     left.forEach(i => { if (!wst.has(i)) { wst.set(i, { s: 'miss' }); paint(i); } });
-    m.words.forEach(x => {
+    mark(m.words);
+    p = m.at; top = Math.max(top, p);
+    paintCount();
+    if (top >= words.length) { if (!stats.err && !stats.miss && !stats.tj) { finish(); return; } if (!fixMode) { fixMode = true; target?.classList.remove('is-target'); } }
+    nowAyah();
+  }
+  /** يعلّم الكلمات بحسب الحكم عليها، ويقول للقارئ آخر خطأ منها */
+  function mark(list) {
+    let fixed = 0; const fresh = [], wrong = [];
+    list.forEach(x => {
       const prev = wst.get(x.w), had = notes.get(x.w);
       if (x.ok) {
         wst.set(x.w, { s: 'ok' }); if (prev && prev.s !== 'ok') { fixed++; }
@@ -156,17 +166,13 @@ export function tasmee(ctx) {
         new Set([...(had || []), ...x.notes].map(y => y.w)).forEach(i => i !== x.w && paint(i));
       } else if (x.near || prev?.s !== 'ok') { // آخر قراءة هي المعتبرة إن كان الخطأ بيّنًا؛ وما لم يتضح لا يُلغي قراءة صحيحة
         wst.set(x.w, { s: 'err', fix: x.fix }); notes.delete(x.w); paint(x.w);
-        if (x.near && x.fix) wrong.push(x);
+        if (x.near && x.fix && !x.sent) wrong.push(x);
       }
     });
     fixedAll += fixed;
     if (fixed) setSay(fill(t.rec_fixed, { n: num(fixed) }), 2500);
     if (fresh.length) { const y = fresh[fresh.length - 1], w = words[y.w]; setSay(`${rules[y.c].name}: ${fix(y)[1]} ﴿${text[w.k][w.u]}﴾`, 3800); }
     if (wrong.length) { const x = wrong[wrong.length - 1], w = words[x.w]; setSay(`${mistake(x.fix)[1]} ﴿${text[w.k][w.u]}﴾`, 5000); }
-    p = m.at; top = Math.max(top, p);
-    paintCount();
-    if (top >= words.length) { if (!stats.err && !stats.miss && !stats.tj) { finish(); return; } if (!fixMode) { fixMode = true; target?.classList.remove('is-target'); } }
-    nowAyah();
   }
   const follow = i => { const { k } = words[i]; if (k !== words[Math.min(p, words.length - 1)].k && pageOf(k) >= page()) focusAyah(k); };
 

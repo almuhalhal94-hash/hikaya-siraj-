@@ -1,5 +1,5 @@
 // طيف ميل اللوغاريتمي كما في Whisper (نافذة 400، قفزة 160، 80 حزمة)، يُحسب إطارًا إطارًا مع وصول الصوت:
-// ما حُسب لا يُعاد، فلا يبقى عند كل قراءة للنموذج إلا التطبيع.
+// ما حُسب لا يُعاد، فلا يبقى عند كل قراءة للنموذج إلا التطبيع (ear.js).
 const N = 400, HOP = 160, BINS = 201;
 export const MELS = 80, FPS = 100;
 const HANN = Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
@@ -33,7 +33,7 @@ function power(fr) {
 }
 const fr = new Float64Array(N);
 
-/** مخزن الصوت المتدفق: push يضيف، drop يحذف من أوله، mel يعطي مدخل النموذج */
+/** مخزن الصوت المتدفق: push يضيف، drop يحذف من أوله، وrows إطاراته (يطبّعها ear.js) */
 export class MelStream {
   constructor() { this.x = new Float32Array(16000 * 40); this.reset(); }
   reset() { this.n = 0; this.t = 0; this.rows = []; }
@@ -53,12 +53,4 @@ export class MelStream {
   }
   /** يحذف من أول الصوت عددًا من الإطارات (١٠ مللي ثانية للإطار) */
   drop(f) { if (f <= 0) return; const s = f * HOP; this.x.copyWithin(0, s, this.n); this.n -= s; this.rows.splice(0, f); this.t -= f; }
-  /** pad: إطارات صمت بعد الصوت (التدريب كان على مقاطع تنتهي بسكتة) */
-  mel(pad = 40) {
-    const rows = this.rows.slice(); let max = -Infinity;
-    for (const r of rows) for (let m = 0; m < MELS; m++) if (r[m] > max) max = r[m];
-    const F = Math.min(3000, (rows.length + pad) & ~1), out = new Float32Array(MELS * F), floor = max - 8, quiet = (floor + 4) / 4;
-    for (let t = 0; t < F; t++) { const r = rows[t]; for (let m = 0; m < MELS; m++) out[m * F + t] = r ? (Math.max(r[m], floor) + 4) / 4 : quiet; }
-    return { data: out, F };
-  }
 }

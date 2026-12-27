@@ -2,16 +2,17 @@
 // الكلمة تنكشف حين تُسمع كاملة (live)، ويُحكم عليها وعلى تجويدها بعد أن يتجاوزها القارئ بأقل من ثانية (words)،
 // ثم يُحذف ما حُكم عليه من أول الصوت فلا يبطئ الجهاز مهما طال النَّفَس. لا تعرف هذه الوحدة النموذج ولا الشاشة.
 import { MelStream } from './mel.js';
+import { Ear } from './ear.js';
 import { decodeFrames } from './decode.js';
 import { follow, wordState, judge, pace, Tempo } from './tajweed.js';
 
-const RATE = 16000, STEP = 0.24, SETTLE = 0.7, LEAD = 0.4, STUCK = 3.2;
+const RATE = 16000, STEP = 0.24, BRISK = 0.16, SETTLE = 1.2, QUICK = 0.35, LEAD = 0.4, STUCK = 3.2, KEEP = 3, BEFORE = 0.5;
 // الاستعاذة قبل القراءة (ليست من السورة): تُعرف فلا تُحسب خطأ
 const ISTIADHA = ['ءَعُۥۥذُ', 'بِللَااهِ', 'مِنَ', 'ششَيطَاانِ', 'ررَجِۦۦم'].map(s => ({ d: [[s, []], 0, 0], pre: true }));
 
 export class Session {
-  /** run(mel, F) ← {lp, tf, T}، emit(رسالة) */
-  constructor(run, emit) { this.run = run; this.emit = emit; this.mel = new MelStream(); this.gen = 0; this.busy = false; this.cost = 0.1; }
+  /** run: تشغيل النموذج كما في ear.js، emit(رسالة) */
+  constructor(run, emit) { this.emit = emit; this.mel = new MelStream(); this.ear = new Ear(run); this.gen = 0; this.busy = false; this.gap = STEP; this.load = 0; }
 
   /** words: كلمات السورة [{d, k, u}] بالترتيب، at: أول كلمة تُقرأ، before: كلمات البسملة إن لم تكن من السورة */
   /** pages: أول كلمة في كل صفحة من صفحات المصحف. لا يُبحث عن القراءة خارج الصفحة المفتوحة، فلا يقفز بين المتشابهات */
@@ -38,7 +39,7 @@ export class Session {
     if (near.cost <= 1 + n * 0.17) return near;
     return { ...near, hold: true };
   }
-  breath() { this.mel.reset(); this.mel.push(new Float32Array(LEAD * RATE)); this.off = -LEAD; this.skip = -1; this.done = this.told = -1; this.fresh = true; this.seen = 0; this.hits = 0; this.sure = this.torn = false; this.from = undefined; this.good = 0; this.stuck = 0; }
+  breath() { this.mel.reset(); this.ear.clear(); this.mel.push(new Float32Array(LEAD * RATE)); this.off = -LEAD; this.skip = -1; this.done = this.told = -1; this.fresh = true; this.seen = 0; this.hits = 0; this.sure = this.torn = false; this.from = undefined; this.good = 0; this.stuck = 0; this.early = new Map(); }
   /** مضت ثوانٍ قرأ فيها القارئ أصواتًا كثيرة ولم تتقدّم المتابعة (والمد الطويل صوت واحد فلا يُحسب تعثّرًا) */
   lagging(S, now) {
     if (now - this.good < STUCK) return false;
@@ -49,11 +50,13 @@ export class Session {
    *  وبه لا يطول الصوت المنتظر أبدًا فلا يبطؤ الجهاز */
   relocate(S, now) {
     let i = 0; while (i < S.heard.length && S.t[i] < now - 2.6) i++;
-    const cut = i < S.heard.length ? S.t[i] - 0.05 : now - 0.4, f = Math.floor((cut - 0.5 - this.off) * 100);
-    if (f > 0) { this.mel.drop(f); this.off += f / 100; }
+    const cut = i < S.heard.length ? S.t[i] - 0.05 : now - 0.4, f = Math.floor((cut - 0.5 - this.off) * 50) * 2;
+    if (f > 0) this.forget(f);
     this.skip = this.done = cut; this.told = -1; this.fresh = this.torn = true; this.sure = false; this.from = undefined; this.hits = 0; this.good = now - 1; this.stuck++;
     this.emit({ type: 'seeking', times: this.stuck, at: this.at - this.pre });
   }
+
+  forget(f) { this.mel.drop(f); this.ear.drop(f); this.off += f / 100; }
 
   push(x) { this.inbox?.push(x); return this.pump(); }
   /** سكت القارئ: يُحكم على ما بقي */
@@ -66,18 +69,21 @@ export class Session {
       for (;;) {
         let final = false;
         while (this.inbox.length && !final) { const x = this.inbox.shift(); if (x) { this.mel.push(x); this.seen += x.length / RATE; } else final = true; }
-        if (!final && this.seen < STEP) break;
+        if (!final && this.seen < this.gap) break;
         this.seen = 0; await this.step(final);
       }
     } finally { this.busy = false; }
   }
 
+  notes(v, S) { return judge(v, S, this.tempo).map(x => ({ ...x, w: x.w - this.pre })).filter(x => x.w >= 0); }
+
   async step(final) {
-    const gen = this.gen, { mel, W, pre } = this, now = this.off + mel.n / RATE, t0 = performance.now();
+    const gen = this.gen, { mel, ear, W, pre } = this, now = this.off + mel.n / RATE, t0 = performance.now();
     if (now < 0.25) { if (final) this.breath(); return; }
-    const { data, F } = mel.mel(40), r = await this.run(data, F);
+    const r = await ear.read(mel);
     if (gen !== this.gen) return;
-    const ms = performance.now() - t0; this.cost = this.cost * 0.7 + 0.3 * ms / 1000 / (F / 100);
+    const ms = performance.now() - t0; this.gap = Math.max(BRISK, Math.min(STEP, ms / 500)); // الجهاز السريع يقرأ أكثر من غيره
+    this.load = this.load * 0.8 + ms * 0.2; if (this.load > 320) ear.lean = true; else if (this.load < 180) ear.lean = false;
     const S = { ...decodeFrames(r.lp, r.tf, r.T, this.off, this.skip), words: W };
     const found = this.locate(S.heard, final), { visits } = found;
     let { hold } = found;
@@ -100,6 +106,20 @@ export class Session {
     // كلام لا يشبه الموضع: لا يُحاسب عليه
     const lost = hold || !this.hits || (upto >= 3 && good < upto * 0.4);
     if (!lost || final) pace(settled, S, this.tempo);
+    // الخطأ البيّن لا ينتظر استقرار الحكم: يُعرض فور أن تتفق عليه قراءتان متتاليتان ويُسمع بعد موضعه ما يكفي، ولو لم تكتمل الكلمة التالية
+    const quick = [], seen = new Map();
+    if (!final && !lost && !(this.torn && this.told < 0)) for (let i = upto; i < n; i++) {
+      const v = visits[i], s = state[i], next = visits[i + 1], tail = !next;
+      if (W[v.w].pre || (next && next.w !== v.w + 1) || (tail && v.partial) || S.t[v.h0] < this.done - 0.5 || (s.ok ? tail : !(s.near && s.fix))) continue;
+      const notes = s.ok ? this.notes(v, S) : [], was = this.early.get(v.w), key = s.ok ? notes.map(x => x.c + x.k + x.w).join() : s.fix.t + s.fix.want + s.fix.got + s.fix.on;
+      if (was?.sent || !key) continue;
+      const since = now - (s.ok || s.fix.end ? S.t[v.h1] : S.t[s.fix.i]), sent = was?.key === key && since > QUICK && !(tail && s.fix.end);
+      const said = { w: v.w - pre, ok: s.ok, near: s.near, fix: s.fix, notes };
+      if (sent) quick.push(said);
+      seen.set(v.w, { key, sent, said });
+    }
+    for (const [w, e] of this.early) if (e.sent) seen.set(w, e);
+    this.early = seen;
     const out = [], miss = []; let prev = this.fresh && this.done < 0 ? this.at - 1 : null;
     if (!lost) settled.forEach((v, i) => {
       const from = S.t[v.h0]; if (from < this.done - (v.w > this.told ? 0.5 : 0.02)) { prev = v.w; return; } // حُكم عليها من قبل (والزمن يتزحزح قليلًا بين قراءة وأخرى)
@@ -109,8 +129,9 @@ export class Session {
       if (W[v.w].pre) return;
       const s = state[i], next = visits[i + 1];
       if (!s.ok && (cutIn || (next && next.w !== v.w + 1))) return; // قطعها ليعيد أو ينتقل: آخرها مختلط بما بعدها فلا يُحكم عليها
-      const notes = s.ok ? judge(v, S, this.tempo).map(x => ({ ...x, w: x.w - pre })).filter(x => x.w >= 0) : [];
-      out.push({ w: v.w - pre, ok: s.ok, near: s.near, fix: s.fix, notes });
+      const notes = s.ok ? this.notes(v, S) : [], early = this.early.get(v.w); this.early.delete(v.w);
+      const said = { w: v.w - pre, ok: s.ok, near: s.near, fix: s.fix, notes };
+      out.push(early?.sent ? { ...(s.ok && !notes.length ? early.said : said), sent: true } : said); // sent: عُرض خطؤها مبكرًا فلا يُعاد، ولا يسقط إن ضعف السماع بعده
     });
     const live = lost && !final ? [] : visits.slice(upto).filter((v, i) => !v.partial && !W[v.w].pre && state[upto + i].ok).map(v => v.w - pre);
     if (final) {
@@ -120,15 +141,13 @@ export class Session {
       this.emit({ type: 'words', words: out, miss, live: [], at: this.at - pre, final, lost, ms });
       this.breath(); return;
     }
-    if (out.length || live.length || S.heard.length < 6) { this.good = now; if (out.length) this.stuck = 0; }
+    if (out.length || quick.length || live.length || S.heard.length < 6) { this.good = now; if (out.length) this.stuck = 0; }
     else if (this.lagging(S, now)) { this.relocate(S, now); return; }
-    this.emit({ type: 'words', words: out, miss, live, at: (upto < n ? visits[upto].w : this.at) - pre, final, ms });
-    // تخفيف: يُحذف ما حُكم عليه إن طال النَّفَس، بحسب سرعة الجهاز
-    // ويبقى قبل موضع القصّ ثانية أو أكثر: بلا سياق قبل الكلمة يُخطئ النموذج سماعها
-    const keep = Math.max(3.5, Math.min(8, 0.35 / this.cost)), ahead = Math.max(1, Math.min(2.5, 0.2 / this.cost));
-    if (!lost && upto && now - Math.max(0, this.off) > keep) {
-      const cut = S.t[visits[upto].h0], f = Math.floor((cut - ahead - this.off) * 100);
-      if (f > 60) { mel.drop(f); this.off += f / 100; this.skip = cut - 0.03; this.at = visits[upto].w; this.fresh = false; this.done = cut; }
+    this.emit({ type: 'words', words: out, quick, miss, live, at: (upto < n ? visits[upto].w : this.at) - pre, final, ms });
+    // يُحذف من أول الصوت ما حُكم عليه، ويبقى أثره في ذاكرة الأذن فيُسمع ما بعده بسياقه
+    if (!lost && upto && now - Math.max(0, this.off) > KEEP) {
+      const cut = S.t[visits[upto].h0], f = Math.floor((cut - BEFORE - this.off) * 50) * 2;
+      if (f > 40) { this.forget(f); this.skip = cut - 0.03; this.at = visits[upto].w; this.fresh = false; this.done = cut; }
     } else if (now - this.off > 26) { this.at = visits[upto]?.w ?? this.at; this.breath(); }
   }
 }
