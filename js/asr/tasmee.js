@@ -1,7 +1,7 @@
 // «سمّعني»: يسمع القارئ من المايك ويمرّر صوته أولًا بأول إلى عامل التسميع في الخلفية (worker.js).
 // الصوت لا يغادر الجهاز ولا يُحفظ: يُمرَّر إلى النموذج ثم يُرمى.
-const MODEL = new URL('../../assets/tajweed/stream.onnx', import.meta.url).href;
-const TOTAL = 23182815, CACHE = 'siraj-asr-3';
+const MODEL = new URL('../../assets/tajweed/stream2.onnx', import.meta.url).href;
+const TOTAL = 23182696, CACHE = 'siraj-asr-4';
 export const MODEL_MB = Math.round(TOTAL / 1048576);
 
 export const supported = () => !!(navigator.mediaDevices?.getUserMedia && window.Worker && window.WebAssembly && window.caches && window.isSecureContext);
@@ -21,7 +21,7 @@ export function prepare(onProgress) {
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') progressFn?.(data.done / data.total, data.stage);
       else if (data.type === 'ready') res();
-      else if (data.type === 'words' || data.type === 'seeking') listenFn?.(data);
+      else if (data.type === 'words' || data.type === 'seeking' || data.type === 'hearing') listenFn?.(data);
       else if (data.type === 'flushed') { flushes.get(data.id)?.(); flushes.delete(data.id); }
       else if (data.type === 'error') { if (data.load) rej(new Error(data.message)); else listenFn?.(data); }
     };
@@ -33,8 +33,8 @@ export function prepare(onProgress) {
 }
 
 /** يبدأ متابعة سورة: words [{d, k, u}]، at أول كلمة، before كلمات البسملة، on(نتيجة) */
-export function begin(words, at, before, pages, on) { listenFn = on; worker.postMessage({ type: 'begin', words, at, before, pages }); }
-export const seek = at => worker?.postMessage({ type: 'seek', at });
+export function begin(words, at, before, pages, chosen, on) { listenFn = on; worker.postMessage({ type: 'begin', words, at, before, pages, chosen }); }
+export const seek = (at, chosen) => worker?.postMessage({ type: 'seek', at, chosen });
 export function end() { listenFn = null; }
 const feed = x => worker?.postMessage({ type: 'pcm', x }, [x.buffer]);
 const breath = () => worker?.postMessage({ type: 'end' });

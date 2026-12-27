@@ -527,7 +527,12 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
   $('.qr__tafsir').addEventListener('click', () => { sfx.tap(); openTafsir(1); });
 
   // سمّعني: يبدأ من الآية المختارة أو من أول السورة
-  const rec = tasmee({ root, t, n, meta, text, leafs: leaf.map(x => x.from), pageOf: leafOf, page: () => cur, ayahEl, focusAyah, mark, mine, plainName: suraName(meta.name),
+  // والصفحة قد تجمع سورًا: يقرأ من أيها شاء
+  const L0 = onPage(index, leaf[0].pg), L1 = onPage(index, leaf[leaf.length - 1].pg), leafFor = (m, k) => m === n ? leafOf(k) : m < n ? 0 : leaf.length - 1;
+  const elOf = (m, k) => { if (m === n) return ayahEl(k); const x = leafFor(m, k); build(x); return leaf[x].el.querySelector(`.qr-other[data-s="${m}"][data-k="${k}"]`); };
+  const rec = tasmee({ root, t, n, meta, text, leafs: leaf.map(x => x.from), page: () => cur, focusAyah, mark, mine,
+    around: { before: L0.filter(x => x[0] < n), after: L1.filter(x => x[0] > n) }, bundle: m => index.surahs[m - 1].b, textOf: m => suras[m].w, nameOf: m => suraName(index.surahs[m - 1].name), leafOf: leafFor, elOf,
+    focus: (m, k) => { if (m === n) { focusAyah(k); return; } showLeaf(leafFor(m, k)); const e = elOf(m, k), r = e.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 170) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
     sheet: (body, onClose) => sheet(root, body, t.close, onClose), start: (kk, only) => start(kk, only), stopAudio: stop,
     flash: s => { tell(s); } });
   $('.qr__tasmee span').textContent = t.rec_btn;

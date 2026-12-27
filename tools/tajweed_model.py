@@ -5,7 +5,8 @@
 
 النسخة المكمَّمة المنشورة تُخرج الأصوات فقط؛ والأوزان الكاملة فيها رأس للصفات. ننقل رأس tafkheem_or_taqeeq
 (طبقة خطية 512×4) إلى النسخة المكمَّمة فتخرج معه log-prob: فراغ، مفخّم، مرقّق، مفخّم تفخيمًا يسيرًا.
-الناتج assets/tajweed/stream.onnx (٢٣ م.ب). يحتاج: onnx، safetensors، numpy.
+الأوزان المستعملة الآن مدرَّبة تدريبًا إضافيًا (tools/tajweed_train.py ثم tools/tajweed_weights.py) قبل هذه الخطوة.
+الناتج assets/tajweed/stream2.onnx (٢٣ م.ب). يحتاج: onnx، safetensors، numpy.
 """
 import sys, pathlib, onnx, numpy as np
 from onnx import helper as H, numpy_helper as N, TensorProto as T
@@ -56,5 +57,5 @@ for _ in range(5):
     used = {i for n in g.node for i in n.input} | {o.name for o in g.output}
 for i in [i for i in g.initializer if i.name not in used]: g.initializer.remove(i)
 onnx.checker.check_model(m)
-out = root / 'assets/tajweed/stream.onnx'; out.parent.mkdir(exist_ok=True); onnx.save(m, out)
+out = root / 'assets/tajweed/stream2.onnx'; out.parent.mkdir(exist_ok=True); onnx.save(m, out)
 print(out, out.stat().st_size)

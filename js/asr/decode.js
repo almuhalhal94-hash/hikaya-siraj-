@@ -22,5 +22,5 @@ export function decodeFrames(lp, tf, T, off = 0, skip = -Infinity) {
     if (k) spikes.set(q, [k === 2 ? 'light' : 'heavy', Math.exp(v)]);
   }
   const taf = i => spikes.get(fr[i]) || spikes.get(fr[i] - 1) || null; // [light|heavy، الثقة]
-  return { heard, p, t, fr, peak, taf };
+  return { heard, p, t, fr, peak, taf, lp, lo: clamp(Math.ceil((skip - off) / 0.02 - 0.5)) }; // lo: أول إطار لم يُحكم عليه
 }
