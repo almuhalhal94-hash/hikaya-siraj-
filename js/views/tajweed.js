@@ -1,7 +1,7 @@
 // «أحكام التجويد» في قرآني: أحكام رواية حفص عن عاصم، لكل حكم تعريفه وحروفه وطريقة نطقه، وأمثلة من المصحف
 // ملوّنٌ فيها موضع الحكم ومسموعة بصوت الشيخ العفاسي، ثم تدريب بالمايك على الآية نفسها.
 // النصوص في content/tajweed.json، والأمثلة من content/mushaf بأرقامها (سورة:آية:كلمة).
-import { content, fill, html, num } from '../core.js';
+import { content, fill, html, num, suraName } from '../core.js';
 import { sfx } from '../audio.js';
 import { sayWords, hush } from '../afasy.js';
 import { paintWord } from '../tajweed-paint.js';
@@ -9,7 +9,6 @@ import { paintWord } from '../tajweed-paint.js';
 const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const EAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 8.500a5 5 0 0 1 0 7M18 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>';
-const plain = name => name.replace(/^سُورَةُ\s*/, '').replace(/ۡ/g, 'ْ');
 
 export default async function tajweed(el, ctx, index, code) {
   const data = await content('tajweed'), t = ctx.ui.quran.tj;
@@ -59,7 +58,7 @@ async function rule(el, ctx, index, data, t, code) {
     const p = li.querySelector('.tj-ex__w'), x = document.createElement('span'); paintWord(x, text[w], mine, data.rules);
     if (!mine.length) x.style.color = r.color;
     p.append(x); if (to > w) p.append(` ${text[to]}`);
-    li.querySelector('small').textContent = fill(t.where, { name: plain(m.name), a: num(a) });
+    li.querySelector('small').textContent = fill(t.where, { name: suraName(m.name), a: num(a) });
     const b = li.querySelector('.tj-ex__say'); b.setAttribute('aria-label', t.listen);
     b.addEventListener('click', async () => {
       msg.textContent = ''; ul.querySelectorAll('.is-playing').forEach(y => y.classList.remove('is-playing')); li.classList.add('is-playing');

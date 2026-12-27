@@ -2,7 +2,7 @@
 // النص من content/mushaf (يولّده tools/mushaf_build.py من api.alquran.cloud)، والتفسير بنصه من api.quran.com (المورد 91).
 // التلاوة تُبث من verses.quran.com (وملفات العفاسي المحلية لقصار السور في assets/quran)، وتوقيت الكلمات من api.quran.com.
 // لا مؤثرات صوتية فوق القرآن.
-import { store, content, fill, html, num, wait, dayKey } from '../core.js';
+import { store, content, fill, html, num, suraName, wait, dayKey } from '../core.js';
 import { sparkle } from '../sky.js';
 import { sfx } from '../audio.js';
 import { tasmee } from './tasmee-ui.js';
@@ -19,11 +19,11 @@ const BOOK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 
 const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>';
 const FWD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12l8-6zM12 6v12l8-6z" fill="currentColor"/></svg>';
 const ONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.500v13l11-6.500z" fill="currentColor"/></svg>';
+const LOOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V9.500a3 3 0 0 1 3-3h10M15.500 3.500l3 3-3 3M19 13v1.500a3 3 0 0 1-3 3H6M8.500 20.500l-3-3 3-3" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg>';
 
 const ORDER = s => (s.n === 1 ? -1 : 200 - s.n); // سور الحفظ: الفاتحة أولًا ثم من الناس صعودًا
 const short = name => name.replace(/^سُورَةُ\s*/, '');
-const plain = name => short(name).replace(/ۡ/g, 'ْ'); // اسم السورة بخط الواجهة
 const bare = s => s.normalize('NFKD').replace(/[ً-ٰٟۖ-ۭـ]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
 const key3 = n => String(n).padStart(3, '0');
 const mine = () => store.state.quran || {};
@@ -98,7 +98,7 @@ function hub(el, ctx, index, kids) {
     const a = $('.qr-resume');
     a.hidden = false; a.href = `#/quran/${last.n}/${last.a}`;
     a.querySelector('b').textContent = t.resume;
-    a.querySelector('small').textContent = fill(t.resume_at, { name: plain(index.surahs[last.n - 1].name), a: num(last.a) });
+    a.querySelector('small').textContent = fill(t.resume_at, { name: suraName(index.surahs[last.n - 1].name), a: num(last.a) });
     a.addEventListener('click', e => { e.preventDefault(); open(a.getAttribute('href'), a); });
   }
 
@@ -126,7 +126,7 @@ function hub(el, ctx, index, kids) {
     const [jn, ja] = index.juz[juzAt], j = ++juzAt;
     const h = html(`<li class="qr-jhead" id="qr-juz-${j}"><a href="#/quran/${jn}/${ja}"><b></b><small></small></a></li>`);
     h.querySelector('b').textContent = fill(t.juz, { n: num(j) });
-    h.querySelector('small').textContent = ja === 1 ? plain(index.surahs[jn - 1].name) : fill(t.juz_from, { name: plain(index.surahs[jn - 1].name), a: num(ja) });
+    h.querySelector('small').textContent = ja === 1 ? suraName(index.surahs[jn - 1].name) : fill(t.juz_from, { name: suraName(index.surahs[jn - 1].name), a: num(ja) });
     h.querySelector('a').addEventListener('click', e => { e.preventDefault(); open(`#/quran/${jn}/${ja}`, h); });
     ix.append(h); rows.push({ el: h, juz: true });
   };
@@ -196,11 +196,11 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
         <button type="button" data-act="tafsir">${BOOK}<span></span></button>
       </div>
       <footer class="qr__bar">
-        <button class="qr__opt qr__rep" type="button"></button>
-        <button class="qr__play" type="button">${PLAY}</button>
+        <button class="qr__opt qr__rep" type="button">${LOOP}<span></span></button>
         <button class="qr__opt qr__hide" type="button" aria-pressed="false">${EYE}<span></span></button>
+        <button class="qr__play" type="button">${PLAY}</button>
         <button class="qr__opt qr__tafsir" type="button">${BOOK}<span></span></button>
-        <button class="btn qr__done" type="button"></button>
+        <button class="qr__opt qr__done" type="button">${STAR}<span></span></button>
       </footer>
     </section>`);
   const $ = q => root.querySelector(q);
@@ -209,6 +209,9 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
   $('h1').textContent = short(meta.name);
   $('.qr__meta').textContent = `${meta.type === 'm' ? t.makki : t.madani} · ${fill(meta.c > 10 ? t.ayahs_many : t.ayahs, { n: num(meta.c) })} · ${fill(t.juz, { n: num(meta.juz) })}`;
   const textEl = $('.qr__text'), play = $('.qr__play'), msg = $('.qr__msg'), pop = $('.qr-pop');
+  // الرسالة تظهر فوق اللوحة السفلية (لا أسفل الصفحة خلفها) ثم تختفي بقدر طولها
+  let tellTimer = 0;
+  const tell = s => { clearTimeout(tellTimer); msg.textContent = s; if (s) tellTimer = setTimeout(() => { msg.textContent = ''; }, 4000 + s.length * 70); };
   play.setAttribute('aria-label', t.play);
   pop.querySelector('[data-act="one"] span').textContent = t.act_one;
   pop.querySelector('[data-act="from"] span').textContent = t.act_from;
@@ -221,7 +224,7 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
   const ayahEls = new Array(text.length), leaf = []; // leaf: [{pg: رقم صفحة المصحف، from: أول آية، el، lines: كلمات كل سطر}]
   pages.forEach((pg, i) => { if (!leaf.length || leaf[leaf.length - 1].pg !== pg) leaf.push({ pg, from: i, el: null }); });
   const leafOf = i => { let x = 0; while (x + 1 < leaf.length && leaf[x + 1].from <= i) x++; return x; };
-  let shades = null, cur = -1, bismEl = null; // shades: {h: خريطة الأحكام، rules، paint} حين تُختار ألوان التجويد
+  let shades = null, cur = -1, bismEl = null, headEl = null; // shades: {h: خريطة الأحكام، rules، paint} حين تُختار ألوان التجويد
   const dress = (x, i, u) => { const c = shades?.h[i]?.[u]?.[3]; if (c?.length) paintWord(x, text[i][u], c.filter(y => shades.paint.has(y[0])), shades.rules); else x.textContent = text[i][u]; };
   const makeAyah = (m, i, lines) => {
     const span = document.createElement('span'), S = suras[m], ws = S.w[i], row = S.l[i]; let ln = row[0];
@@ -240,7 +243,7 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
     for (const [m, from, to] of onPage(index, L.pg)) {
       if (from === 1) { // عنوان السورة والبسملة في سطريهما، وقد يكون العنوان وحده في آخر الصفحة السابقة
         const at = suras[m].l[0][0];
-        if (at > 2 || m === 1 || m === 9) block.append(title(m));
+        if (at > 2 || m === 1 || m === 9) { const h = title(m); block.append(h); if (m === n) headEl = h; }
         if (m !== 1 && m !== 9) { const b = document.createElement('span'); b.className = 'qr__bism'; b.textContent = index.bism; block.append(b); if (m === n) bismEl = b; }
         ln = 0;
       }
@@ -316,7 +319,7 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
     colorsBtn.setAttribute('aria-pressed', String(on)); legend.hidden = !on;
     if (on && !legend.children.length) shades.paint.forEach(c => { const r = shades.rules[c], li = html(`<li><a href="#/quran/tajweed/${c}"><i></i><span></span></a></li>`); li.querySelector('i').style.background = r.color; li.querySelector('span').textContent = r.name; legend.append(li); });
   }
-  colorsBtn.addEventListener('click', () => { sfx.tap(); const on = !shades; store.set({ qcolors: on }); setColors(on).catch(() => { msg.textContent = t.no_audio; }); });
+  colorsBtn.addEventListener('click', () => { sfx.tap(); const on = !shades; store.set({ qcolors: on }); setColors(on).catch(() => { tell(t.no_audio); }); });
   if (store.state.qcolors) setColors(true).catch(() => {});
 
   // التنقل بين السور
@@ -351,7 +354,7 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
   }
   paintReciter(); loadTimes();
 
-  const paintRep = () => { $('.qr__rep').textContent = rep === 1 ? t.rep_once : fill(t.rep, { n: num(rep) }); };
+  const paintRep = () => { $('.qr__rep span').textContent = rep === 1 ? t.rep_once : fill(t.rep, { n: num(rep) }); };
   paintRep();
   $('.qr__hide span').textContent = t.hide;
   const busy = on => play.classList.toggle('is-loading', on);
@@ -359,7 +362,7 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
   audio.addEventListener('playing', () => busy(false));
   audio.addEventListener('error', () => {
     if (!playing || !audio.getAttribute('src')) return;
-    pause(); busy(false); setTimeout(() => { msg.textContent = why(t); });
+    pause(); busy(false); setTimeout(() => { tell(why(t)); });
   });
 
   function clearMarks() { root.querySelectorAll('.qr-w.is-now, .qr-ayah.is-now, .qr-ayah.is-whole').forEach(x => x.classList.remove('is-now', 'is-whole')); }
@@ -375,7 +378,7 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
   }
   function load(url) {
     audio.src = url; busy(true);
-    return audio.play().catch(err => { if (err?.name === 'AbortError') return; pause(); busy(false); setTimeout(() => { msg.textContent = why(t); }); });
+    return audio.play().catch(err => { if (err?.name === 'AbortError') return; pause(); busy(false); setTimeout(() => { tell(why(t)); }); });
   }
   function playAyah() {
     clearMarks(); lastWords = null;
@@ -389,7 +392,7 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
   }
   function start(from, only = false) {
     hidePop();
-    k = from; single = only; repLeft = rep; playing = true; play.innerHTML = PAUSE; play.setAttribute('aria-label', t.pause); msg.textContent = '';
+    bismNow = false; k = from; single = only; repLeft = rep; playing = true; play.innerHTML = PAUSE; play.setAttribute('aria-label', t.pause); tell('');
     if (bism && from === 0 && !only) { showLeaf(0); bismNow = true; bismEl.classList.add('is-now'); load(bismSrc()); }
     else playAyah();
   }
@@ -404,8 +407,8 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
     if (single) return;
     const firstTime = !mine()[n]?.heard;
     mark(n, { heard: true });
-    if (prefs().after === 'next' && n < 114) { msg.textContent = t.going_next; autoplay = true; await wait(900); if (alive) go(`#/quran/${n + 1}`); return; }
-    msg.textContent = firstTime ? t.heard_done : t.heard_again;
+    if (prefs().after === 'next' && n < 114) { tell(t.going_next); autoplay = true; await wait(900); if (alive) go(`#/quran/${n + 1}`); return; }
+    tell(firstTime ? t.heard_done : t.heard_again);
   });
 
   play.addEventListener('click', () => {
@@ -413,12 +416,13 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
     if (audio.getAttribute('src') && !audio.ended && audio.currentTime > 0) { playing = true; play.innerHTML = PAUSE; audio.play().catch(() => pause()); raf = requestAnimationFrame(tick); return; }
     start(sel ?? leaf[cur].from); // من الآية المختارة، أو من أول الصفحة المعروضة
   });
-  $('.qr__rep').addEventListener('click', () => { rep = REPS[(REPS.indexOf(rep) + 1) % REPS.length]; repLeft = rep; paintRep(); msg.textContent = rep === 1 ? '' : t.rep_hint; });
+  $('.qr__rep').addEventListener('click', () => { rep = REPS[(REPS.indexOf(rep) + 1) % REPS.length]; repLeft = rep; paintRep(); tell(rep === 1 ? '' : t.rep_hint); });
   $('.qr__hide').addEventListener('click', () => {
+    if (!hidden) { stop(); clearMarks(); bismEl?.classList.remove('is-now'); hidePop(); } // القارئ يسكت، وإلا كشف الآيات والطفل يختبر نفسه
     hidden = !hidden; root.classList.toggle('is-hiding', hidden);
     $('.qr__hide').setAttribute('aria-pressed', String(hidden));
     ayahEls.forEach(x => x?.classList.remove('is-shown'));
-    msg.textContent = hidden ? t.hide_hint : '';
+    tell(hidden ? t.hide_hint : '');
   });
 
   // لمس الآية: شريط صغير (اسمعها، اقرأ من هنا، التفسير)
@@ -444,7 +448,7 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
     const kk = sel;
     if (b.dataset.act === 'one') start(kk, true);
     else if (b.dataset.act === 'from') start(kk);
-    else if (b.dataset.act === 'rec') { hidePop(); msg.textContent = ''; rec.open(kk, true); }
+    else if (b.dataset.act === 'rec') { hidePop(); tell(''); rec.open(kk, true); }
     else { hidePop(); openTafsir(kk + 1); }
   });
   root.addEventListener('click', e => { if (!pop.hidden && !e.target.closest('.qr-ayah, .qr-pop')) hidePop(); });
@@ -496,7 +500,7 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
     const groupOf = x => { let i = 0; tafsirData.forEach(([from], j) => { if (from <= x) i = j; }); return i; };
     const paint = () => {
       const [from, txt] = tafsirData[g], to = (tafsirData[g + 1]?.[0] ?? meta.c + 1) - 1;
-      body.querySelector('h2').textContent = from === to ? fill(t.tafsir_one, { a: num(from), name: plain(meta.name) }) : fill(t.tafsir_many, { a: num(from), b: num(to), name: plain(meta.name) });
+      body.querySelector('h2').textContent = from === to ? fill(t.tafsir_one, { a: num(from), name: suraName(meta.name) }) : fill(t.tafsir_many, { a: num(from), b: num(to), name: suraName(meta.name) });
       body.querySelector('.qr-tf__ayah').textContent = text.slice(from - 1, to).map((w, i) => `${w.join(' ')} ${num(from + i)}`).join(' ');
       box.replaceChildren();
       txt.split('\n').forEach(par => {
@@ -523,32 +527,45 @@ function surah(el, ctx, index, kids, meta, suras, startAyah, recNow) {
   $('.qr__tafsir').addEventListener('click', () => { sfx.tap(); openTafsir(1); });
 
   // سمّعني: يبدأ من الآية المختارة أو من أول السورة
-  const rec = tasmee({ root, t, n, meta, text, leafs: leaf.map(x => x.from), pageOf: leafOf, page: () => cur, ayahEl, focusAyah, mark, mine, plainName: plain(meta.name),
+  const rec = tasmee({ root, t, n, meta, text, leafs: leaf.map(x => x.from), pageOf: leafOf, page: () => cur, ayahEl, focusAyah, mark, mine, plainName: suraName(meta.name),
     sheet: (body, onClose) => sheet(root, body, t.close, onClose), start: (kk, only) => start(kk, only), stopAudio: stop,
-    flash: s => { msg.textContent = s; } });
+    flash: s => { tell(s); } });
   $('.qr__tasmee span').textContent = t.rec_btn;
-  $('.qr__tasmee').addEventListener('click', () => { sfx.tap(); const picked = sel !== null, from = sel ?? leaf[cur].from; hidePop(); msg.textContent = ''; rec.open(from, picked); });
+  $('.qr__tasmee').addEventListener('click', () => { sfx.tap(); const picked = sel !== null, from = sel ?? leaf[cur].from; hidePop(); tell(''); rec.open(from, picked); });
 
   // الحفظ (نجمة أول مرة)
   const done = $('.qr__done');
-  const paintDone = () => { const h = mine()[n]?.hifz; done.textContent = h ? t.hifz_yes : t.hifz_btn; done.classList.toggle('is-done', !!h); };
+  let lastDone = 0, sure = 0; // الضغطة السريعة الثانية تُهمل، وإلغاء الحفظ يحتاج تأكيدًا
+  const paintDone = () => { const h = mine()[n]?.hifz; clearTimeout(sure); sure = 0; done.querySelector('span').textContent = h ? t.hifz_yes : t.hifz_btn; done.classList.toggle('is-done', !!h); };
   paintDone();
   done.addEventListener('click', () => {
-    const h = mine()[n]?.hifz;
-    if (h) { mark(n, { hifz: false }); paintDone(); msg.textContent = ''; return; }
+    const h = mine()[n]?.hifz, quick = Date.now() - lastDone < 700; lastDone = Date.now();
+    if (quick) return;
+    if (h && !sure) { sure = setTimeout(paintDone, 5000); done.querySelector('span').textContent = t.hifz_undo; tell(t.hifz_sure); return; }
+    if (h) { mark(n, { hifz: false }); paintDone(); tell(''); return; }
     const reward = !mine()[n]?.rewarded;
     mark(n, { hifz: true, rewarded: true });
     if (reward) store.set({ stars: store.state.stars + 1 });
     paintDone(); sparkle(done, { count: 22, power: 5 });
-    msg.textContent = reward ? fill(t.hifz_star, { name: plain(meta.name) }) : fill(t.hifz_ok, { name: plain(meta.name) });
+    tell(reward ? fill(t.hifz_star, { name: suraName(meta.name) }) : fill(t.hifz_ok, { name: suraName(meta.name) }));
   });
 
   el.append(root);
   const here = Math.min(startAyah, text.length) - 1;
   showLeaf(leafOf(here));
-  document.fonts.load("24px 'Uthmanic Hafs'", index.bism).then(() => { if (alive) fit(); }, () => {});
   const quiet = calm; calm = false;
+  let toHead = null;
+  document.fonts.load("24px 'Uthmanic Hafs'", index.bism).then(() => { if (alive) { fit(); toHead?.(); } }, () => {}); // القياس يغيّر ارتفاع الأسطر
   if (startAyah > 1 && !quiet) requestAnimationFrame(() => { focusAyah(here, 'jump'); const x = ayahEl(here); x.classList.add('is-here'); setTimeout(() => x.classList.remove('is-here'), 2400); });
+  // السورة ليست أول ما في الصفحة (كقصار السور): ننزل إلى عنوانها
+  else if (!quiet && startAyah === 1 && onPage(index, leaf[0].pg)[0][0] !== n) {
+    // القياس والخط يغيّران ارتفاع الصفحة بعد فتحها، فيُعاد النزول حتى تستقر؛ ولا يُسحب من بدأ يحرّكها بيده
+    let mine = true;
+    ['pointerdown', 'wheel', 'keydown'].forEach(ev => addEventListener(ev, () => { mine = false; }, { once: true, passive: true }));
+    toHead = () => { if (alive && mine) (headEl || bismEl || ayahEl(0)).scrollIntoView({ block: 'start' }); };
+    requestAnimationFrame(toHead);
+    [400, 1000].forEach(ms => setTimeout(toHead, ms));
+  }
   if (recNow) setTimeout(() => alive && rec.open(here, true), 400);
   if (autoplay) { autoplay = false; setTimeout(() => alive && start(0), 500); }
   return () => { alive = false; document.removeEventListener('keydown', keys); removeEventListener('resize', refit); stop(); rec.close(); sheets.forEach(c => c()); };

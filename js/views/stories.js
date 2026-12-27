@@ -202,11 +202,17 @@ function player(el, { ui, lines, go }, story, dir, voice) {
   };
   let cues = [];
   const hush = () => { narrator?.stop(); witness?.talking(false); cancelAnimationFrame(lipRaf); cues.forEach(clearTimeout); cues = []; };
+  // آخر مشهد وقف عنده الطفل: يُحفظ مع كل مشهد، وتُفتح الحكاية عليه في المرة القادمة
+  const at = Math.min(store.state.storyAt?.[story.id] || 0, total - 1);
+  const saveAt = n => {
+    const { [story.id]: _, ...rest } = store.state.storyAt || {};
+    store.set({ storyNow: n === null ? '' : story.id, storyAt: n ? { ...rest, [story.id]: n } : rest });
+  };
   let i = 0, busy = true, choiceDone = !story.choice, revealTimer, alive = true;
 
   function setDots() {
     dots.forEach((d, n) => { d.classList.toggle('is-on', n <= i); d.classList.toggle('is-now', n === i); });
-    $('.film__dots').setAttribute('aria-label', fill(t.scene_of, { i: i + 1, n: total }));
+    $('.film__dots').setAttribute('aria-label', fill(t.scene_of, { i: num(i + 1), n: num(total) }));
     prevBtn.disabled = i === 0;
   }
 
@@ -221,7 +227,7 @@ function player(el, { ui, lines, go }, story, dir, voice) {
   function revealAll() { clearTimeout(revealTimer); text.classList.add('is-all'); nextBtn.classList.add('is-ready'); }
 
   async function goto(n) {
-    busy = true; i = n; setDots();
+    busy = true; i = n; setDots(); saveAt(n);
     text.classList.remove('is-echo'); text.textContent = ''; nextBtn.classList.remove('is-ready');
     hush();
     const spec = specOf(n);
@@ -271,15 +277,21 @@ function player(el, { ui, lines, go }, story, dir, voice) {
       const m = html(`<p class="fcard__mute">${MUTE}<span></span></p>`);
       m.querySelector('span').textContent = t.no_voice; card.querySelector('.fcard__btns').before(m);
     }
-    const start = asParent => {
+    const start = (asParent, from) => {
+      if (story.choice && from >= story.choice.after_scene) choiceDone = true;
       parent = asParent; film.classList.toggle('film--parent', parent);
-      if (!parent) narrator?.unlock(voice?.scenes?.[0]?.src);
-      witness?.show(true); sfx.success(); closeOverlay(); goto(0);
+      if (!parent) narrator?.unlock(voice?.scenes?.[from]?.src);
+      witness?.show(true); sfx.success(); closeOverlay(); goto(from);
     };
     const b = card.querySelector('[data-act="kid"]'), pb = card.querySelector('[data-act="parent"]');
-    b.textContent = voice ? t.start_voice : t.start; pb.textContent = t.parent_start;
-    b.addEventListener('click', () => start(false));
-    pb.addEventListener('click', () => start(true));
+    b.textContent = at ? fill(t.resume, { i: num(at + 1) }) : voice ? t.start_voice : t.start; pb.textContent = t.parent_start;
+    b.addEventListener('click', () => start(false, at));
+    pb.addEventListener('click', () => start(true, at));
+    if (at) {
+      const over = html('<button class="fcard__over" type="button"></button>');
+      over.textContent = t.from_start; over.addEventListener('click', () => start(false, 0));
+      card.querySelector('.fcard__btns').append(over);
+    }
     openOverlay(card, 'title');
   }
 
@@ -299,7 +311,7 @@ function player(el, { ui, lines, go }, story, dir, voice) {
       b.addEventListener('click', async () => {
         if (!opt.correct) {
           sfx.oops(); b.classList.add('is-wrong'); b.disabled = true;
-          hint.textContent = `${pick(lines.encourage)} ${opt.hint || ''}`;
+          hint.textContent = `${pick(lines.choice_wrong)} ${opt.hint || ''}`;
           return;
         }
         choiceDone = true;
@@ -326,6 +338,7 @@ function player(el, { ui, lines, go }, story, dir, voice) {
   function finish() {
     busy = true;
     const first = !store.state.completed.includes(story.id);
+    saveAt(null);
     store.set({
       lastStory: story.title, storyDay: dayKey(), lastStoryId: story.id,
       readLog: [...(store.state.readLog || []).slice(-199), [dayKey(), story.id]],
@@ -342,7 +355,7 @@ function player(el, { ui, lines, go }, story, dir, voice) {
         <div class="fcard__btns"><button class="btn btn--ghost" type="button" data-act="again"></button><button class="btn" type="button" data-act="more"></button></div>
       </div>`);
     card.prepend(siraj.el);
-    card.querySelector('.fcard__gain').textContent = first ? fill(t.stars, { n: t.stars_n }) : '';
+    card.querySelector('.fcard__gain').textContent = first ? fill(t.stars, { n: num(t.stars_n) }) : '';
     card.querySelector('.lesson small').textContent = t.lesson_label;
     card.querySelector('.lesson p').textContent = story.lesson;
     card.querySelector('summary').textContent = t.sources_label;
@@ -372,8 +385,8 @@ function player(el, { ui, lines, go }, story, dir, voice) {
   };
   document.addEventListener('keydown', onKey);
 
-  setDots();
-  stage.show(specOf(0));
+  i = at; setDots();
+  stage.show(specOf(at));
   openTitle();
 
   return () => {

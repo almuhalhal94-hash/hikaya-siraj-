@@ -114,7 +114,7 @@
 
 /* ——— صفحة الأهالي بثيم نهاري هادئ للكبار (الليل والنجوم لعالم الطفل) ——— */
 body[data-route="parents"] { --pa-ink: #14254a; --pa-soft: #5f5a49; --pa-card: #fff; --pa-line: #ece3cc; background: linear-gradient(180deg, #fbf6ea, #f3ecdc) fixed; color: var(--pa-ink); }
-body[data-route="parents"]::before { background: linear-gradient(180deg, #fbf6ea, #f1e9d6); }
+:root[data-time] body[data-route="parents"]::before { background: linear-gradient(180deg, #fbf6ea, #f1e9d6); }
 body[data-route="parents"] #sky, body[data-route="parents"] .moon, body[data-route="parents"] #ground { opacity: 0; transition: opacity .5s; }
 body[data-route="parents"]::after { opacity: .025; }
 body[data-route="parents"] .brand { color: var(--pa-ink); text-shadow: none; }
