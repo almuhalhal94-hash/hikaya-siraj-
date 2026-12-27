@@ -153,6 +153,7 @@
 @keyframes qr-spin { to { rotate: 1turn; } }
 .qr-rec__info { min-width: 0; display: grid; gap: 4px; }
 .qr-rec__say { font-size: .95rem; color: var(--cream); line-height: 1.35; }
+.qr-rec__q { font-family: 'Uthmanic Hafs', 'Amiri Quran', 'Noto Naskh Arabic', serif; font-size: 1.3em; line-height: 1.2; color: var(--gold); white-space: nowrap; }
 .qr-rec__count { display: flex; gap: 10px; font-size: .85rem; font-weight: 800; }
 .qr-rec__count em { font-style: normal; }
 .qr-rec__count .is-ok { color: #8ff0bf; } .qr-rec__count .is-err { color: #ff9d8f; } .qr-rec__count .is-miss { color: #ffc46b; }

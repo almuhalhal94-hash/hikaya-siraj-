@@ -18,7 +18,7 @@ export function tasmee(ctx) {
   const { root, t, n, meta, text, ayahEl, focusAyah, leafs, pageOf, page } = ctx;
   let engine = null, listener = null, words = null, before = [], rules = null, from = 0, p = 0, top = 0, fixedAll = 0, on = false, listening = false, alive = true, fixMode = false, summed = false, blind = false, strict = true, toast = 0, picked = false;
   const stats = { ok: 0, err: 0, miss: 0, tj: 0 };
-  const wst = new Map();   // رقم الكلمة ← {s, letter, vowel}: آخر حكم على كل كلمة (والتصحيح يرفعه إلى صحيحة)
+  const wst = new Map();   // رقم الكلمة ← {s, fix: اللحن الجلي}: آخر حكم على كل كلمة (والتصحيح يرفعه إلى صحيحة)
   const notes = new Map(); // رقم الكلمة المقروءة ← ملاحظات تجويدها [{c, k, w, got, want, letter}]
   const panel = html(`
     <div class="qr-rec" hidden>
@@ -39,7 +39,8 @@ export function tasmee(ctx) {
     a.textContent = `✓ ${num(stats.ok)}`; b.textContent = `✗ ${num(stats.err)}`; c.textContent = fill(t.rec_missed, { n: num(stats.miss) }); d.textContent = fill(t.rec_tj, { n: num(stats.tj) });
     b.hidden = !stats.err; c.hidden = !stats.miss; d.hidden = !stats.tj;
   };
-  const setSay = (s, hold = 0) => { if (!hold && Date.now() < toast) return; toast = hold ? Date.now() + hold : 0; say.textContent = s; say.classList.toggle('is-note', !!hold); };
+  // كلمة المصحف داخل الرسالة تُكتب بخطه
+  const setSay = (s, hold = 0) => { if (!hold && Date.now() < toast) return; toast = hold ? Date.now() + hold : 0; say.replaceChildren(...s.split(/(﴿[^﴾]*﴾)/).filter(Boolean).map(x => { if (x[0] !== '﴿') return x; const q = document.createElement('bdi'); q.className = 'qr-rec__q'; q.textContent = x.slice(1, -1); return q; })); say.classList.toggle('is-note', !!hold); };
 
   async function loadWords() {
     const [h, first, tj] = await Promise.all([content(`mushaf/h${meta.b}`), n === 1 || n === 9 ? null : content('mushaf/h0'), content('tajweed')]);
@@ -102,7 +103,7 @@ export function tasmee(ctx) {
   async function listen() {
     if (listening || !on) return;
     ctx.stopAudio(); hush();
-    listener = new engine.Listener({ onLevel: v => orb.style.setProperty('--lv', v.toFixed(2)), onSpeech: s => orb.classList.toggle('is-talk', s) });
+    listener = new engine.Listener({ onLevel: v => orb.style.setProperty('--lv', v.toFixed(2)), onSpeech: s => orb.classList.toggle('is-talk', s), onTrouble: k => { if (on) setSay(k === 'back' ? t.rec_mic_back : k === 'gone' ? t.rec_mic_gone : t.rec_mic_dead, k === 'back' ? 2500 : 60000); } });
     try { await listener.start(); }
     catch { listener?.stop(); listener = null; setSay(t.rec_mic, 1); orb.classList.remove('is-on'); return; }
     if (!alive || !on) { listener.stop(); return; }
@@ -138,10 +139,11 @@ export function tasmee(ctx) {
   function receive(m) {
     if (!on) return;
     if (m.type === 'error') { setSay(t.rec_fail, 3000); return; }
+    if (m.type === 'seeking') { if (m.times > 1) setSay(t.rec_seek, 4000); return; } // المايك يعمل، والمتابعة تبحث عن الموضع
     if (m.lost) { setSay(fill(t.rec_lost, { a: num(words[Math.min(p, words.length - 1)].k + 1) }), 3000); return; }
     m.live.forEach(i => elOf(i).classList.add('is-said')); // تنكشف فورًا، والحكم بعد لحظة
     if (!m.words.length && !m.miss.length && !m.final) { if (m.live.length) follow(m.live[m.live.length - 1]); return; }
-    let fixed = 0; const fresh = [], left = new Set(m.miss);
+    let fixed = 0; const fresh = [], wrong = [], left = new Set(m.miss);
     // وهو ينظر في المصحف يقرأ ما شاء: آية لم يقرأ منها شيئًا ليست خطأ، أما غيبًا فهي آية نسيها
     if (!blind) [...new Set(m.miss.map(i => words[i].k))].forEach(k => { const all = words.flatMap((w, i) => w.k === k ? [i] : []); if (all.every(i => left.has(i))) all.forEach(i => left.delete(i)); });
     left.forEach(i => { if (!wst.has(i)) { wst.set(i, { s: 'miss' }); paint(i); } });
@@ -152,11 +154,15 @@ export function tasmee(ctx) {
         if (strict) { if (x.notes.length) { notes.set(x.w, x.notes); if (!had) fresh.push(...x.notes); } else if (had) { notes.delete(x.w); fixed++; } }
         paint(x.w, !!prev && (prev.s !== 'ok' || (had && !x.notes.length)));
         new Set([...(had || []), ...x.notes].map(y => y.w)).forEach(i => i !== x.w && paint(i));
-      } else if (!prev) { wst.set(x.w, { s: 'err', letter: x.letter, vowel: x.vowel }); paint(x.w); }
+      } else if (x.near || prev?.s !== 'ok') { // آخر قراءة هي المعتبرة إن كان الخطأ بيّنًا؛ وما لم يتضح لا يُلغي قراءة صحيحة
+        wst.set(x.w, { s: 'err', fix: x.fix }); notes.delete(x.w); paint(x.w);
+        if (x.near && x.fix) wrong.push(x);
+      }
     });
     fixedAll += fixed;
     if (fixed) setSay(fill(t.rec_fixed, { n: num(fixed) }), 2500);
     if (fresh.length) { const y = fresh[fresh.length - 1], w = words[y.w]; setSay(`${rules[y.c].name}: ${fix(y)[1]} ﴿${text[w.k][w.u]}﴾`, 3800); }
+    if (wrong.length) { const x = wrong[wrong.length - 1], w = words[x.w]; setSay(`${mistake(x.fix)[1]} ﴿${text[w.k][w.u]}﴾`, 5000); }
     p = m.at; top = Math.max(top, p);
     paintCount();
     if (top >= words.length) { if (!stats.err && !stats.miss && !stats.tj) { finish(); return; } if (!fixMode) { fixMode = true; target?.classList.remove('is-target'); } }
@@ -172,6 +178,15 @@ export function tasmee(ctx) {
     if (fixed) sparkle(el, { count: 10, power: 4 });
   }
   const fix = x => rules[x.c].fix?.[x.k] || Object.values(rules[x.c].fix || { a: ['', ''] })[0];
+
+  /** اللحن الجلي بلفظ واضح: [اسمه، ما سُمع والصواب] */
+  const ON = { 'ں': 'ن', '۾': 'م', 'ا': '', 'ۥ': '', 'ۦ': '' };
+  const mistake = f => {
+    if (!f) return [t.rec_err_t, t.rec_word];
+    const h = c => t.harakat[HARAKA[c]], on = ON[f.on] ?? f.on ?? '', c = x => ON[x] ?? x;
+    const text = fill(t.rec_clear[f.t], { got: f.t === 'letter' ? c(f.got) : on + (f.got || ''), want: f.t === 'letter' ? c(f.want) : on + (f.want || ''), on, hg: h(f.got) || '', hw: h(f.want) || '' });
+    return [t.rec_clear_t[f.t === 'vowel' && f.end ? 'end' : f.t], text];
+  };
 
   // غيبًا: تلميح يكشف الكلمة التالية لحظة
   hint.addEventListener('click', () => { sfx.tap(); if (p >= words.length) return; const el = elOf(p); el.classList.add('is-peek'); setTimeout(() => el.classList.remove('is-peek'), 1600); });
@@ -201,8 +216,8 @@ export function tasmee(ctx) {
     };
     if (st.s === 'miss') card(t.rec_skipped_t, '#e8a33a', t.rec_skipped, t.rec_skipped_fix);
     else if (st.s === 'err') {
-      const did = st.letter ? fill(t.rec_letter, st.letter) : st.vowel ? fill(t.rec_vowel, { want: t.harakat[HARAKA[st.vowel.want]], got: t.harakat[HARAKA[st.vowel.got]] }) : t.rec_word;
-      card(t.rec_err_t, '#e0483a', did, t.rec_err_fix);
+      const [name, did] = mistake(st.fix);
+      card(name, '#e0483a', did, t.rec_err_fix);
     }
     mine.forEach(x => { const [did, right] = fix(x); card(rules[x.c].name, rules[x.c].color, x.letter ? `${did} ${fill(t.rec_at_letter, { x: x.letter })}` : did, right, x.c); });
     $('.qr-fix__play').textContent = t.rec_listen_word; $('.qr-fix__all').textContent = t.rec_listen;
