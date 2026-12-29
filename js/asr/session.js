@@ -4,7 +4,7 @@
 import { MelStream } from './mel.js';
 import { Ear } from './ear.js';
 import { decodeFrames } from './decode.js';
-import { follow, wordState, judge, pace, Tempo } from './tajweed.js';
+import { follow, forms, wordState, judge, pace, Tempo } from './tajweed.js';
 
 const RATE = 16000, STEP = 0.24, BRISK = 0.16, SETTLE = 1.2, QUICK = 0.35, PLAIN_IN = 0.2, LEAD = 0.4, STUCK = 3.2, KEEP = 3, BEFORE = 0.5;
 // الاستعاذة قبل القراءة (ليست من السورة): تُعرف فلا تُحسب خطأ
@@ -13,6 +13,9 @@ const ISTIADHA = ['ءَعُۥۥذُ', 'بِللَااهِ', 'مِنَ', 'ششَ�
 /** ما سُمع بحروف مقروءة: يُعرض لحظةً إلى أن يُعرف موضع القارئ، ثم تحل محله كلمات المصحف */
 const PLAIN = { 'ں': 'ن', '۾': 'م', 'ڇ': '', 'ا': 'ا', 'ۥ': 'و', 'ۦ': 'ي', 'ٲ': 'ا', '۪': '', 'ـ': '', 'ۜ': '', 'ؙ': '' };
 export const spell = heard => heard.slice(-22).replace(/([اۥۦںن۾م])\1+/g, '$1').replace(/^([^َُِ])\1/, '$1').replace(/([ء-ي])\1/g, '$1ّ').replace(/ّ([َُِ])/g, '$1ّ').replace(/./gu, c => PLAIN[c] ?? c);
+
+const bones = s => s.replace(/[َُِاۥۦڇٲ۪ـؙۜ]/g, '').replace(/ں/g, 'ن').replace(/۾/g, 'م').replace(/(.)\1+/g, '$1'); // حروفها دون حركاتها ومدودها
+const apart = (a, b) => { if (Math.abs(a.length - b.length) > 1) return 9; let p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const r = [i]; for (let j = 1; j <= b.length; j++) r[j] = Math.min(p[j] + 1, r[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = r; } return p[b.length]; };
 
 export class Session {
   /** run: تشغيل النموذج كما في ear.js، emit(رسالة) */
@@ -43,7 +46,8 @@ export class Session {
     // أول آية قد تكون كلمة واحدة يقف عليها: «والعصر»
     const alone = far.visits.length === 1 && n >= 5 && far.cost <= 0.7 && !far.visits[0].partial;
     if ((far.visits.length > 1 || alone) && near.cost - far.cost >= 1.5 && far.cost <= (this.torn ? 1.8 : 0.8) + n * (n >= 20 ? 0.17 : 0.12)) { if (n >= 18) { this.from = this.at; this.at = far.visits[0].w; this.sure = true; } return { ...far, moved: true }; }
-    if (near.cost <= 1 + n * 0.17) return near;
+    // من لم يُتقن بعد (والطفل خاصة) يبعد كلامه عن المكتوب، فيُقبل موضعه المنتظر ما لم يكن في الصفحة موضع أقرب إلى ما قال
+    if (near.cost <= 1 + n * (n >= 12 && near.cost <= far.cost + 0.5 ? 0.26 : 0.17)) return near;
     return { ...near, hold: true };
   }
   /** في الصفحة سور كثيرة، والقارئ يبدأ من أيها شاء. free: لم يقرأ بعد، أو أتمّ سورة، فلا موضع أولى من موضع؛
@@ -63,6 +67,19 @@ export class Session {
     else if (sura(near.visits[0]?.w ?? at) === s || far.cost > (near.cost - far.cost > 3 ? 0.8 + n * 0.12 : 0.5 + n * 0.06)) return null;
     if (n >= 18) { this.from = at; this.at = far.visits[0].w; this.sure = true; }
     return { ...far, moved: true };
+  }
+  /** كلمة قالها وسكت ولم يُعرف موضعها (والطفل يقرأ كلمة كلمة): تُعرف بحروفها دون حركاتها، فلا يخفى موضعها لأنه أخطأ حركةً فيها */
+  alone(heard) {
+    const h = bones(heard), { lo, hi } = this.range(), { W, at } = this; if (h.length < 3 || heard.length > 24) return null;
+    let best = null;
+    for (let w = Math.max(lo, this.pre); w < hi; w++) {
+      if (W[w].pre) continue;
+      const b = Math.min(...forms(W[w]).map(f => apart(h, bones(f.s)))); if (b > (h.length >= 5 ? 1 : 0)) continue;
+      const f = follow(heard, W, w, { lo: w, hi: w + 1, final: true }); if (f.visits.length !== 1 || f.visits[0].partial) continue;
+      const c = f.cost + b + Math.min(1, (w < at ? at - w : (w - at) / 3) * 0.02);
+      if (!best || c < best.c) best = { ...f, c, moved: true, lone: true };
+    }
+    return best;
   }
   /** ما سُمع إلى الآن استعاذة أو بسملة: لا يدل على السورة التي سيقرؤها */
   opening({ visits }) { return visits.every(v => this.W[v.w].pre); }
@@ -112,8 +129,9 @@ export class Session {
     const ms = performance.now() - t0; this.gap = Math.max(BRISK, Math.min(STEP, ms / 500)); // الجهاز السريع يقرأ أكثر من غيره
     this.load = this.load * 0.8 + ms * 0.2; if (this.load > 320) ear.lean = true; else if (this.load < 180) ear.lean = false;
     const S = { ...decodeFrames(r.lp, r.tf, r.T, this.off, this.skip), words: W };
-    const found = this.locate(S.heard, final), { visits } = found;
-    let { hold } = found;
+    let found = this.locate(S.heard, final);
+    if (final && found.hold && !this.hits) found = this.alone(S.heard) || found;
+    const { visits } = found; let { hold } = found;
     if (this.opening(found) && visits.length) this.good = now; // في البسملة: لم يتأخر
     const tip = visits.length && !hold && found.cost <= 0.8 + S.heard.length * 0.12 ? visits[visits.length - 1].w * 100 + visits[visits.length - 1].reach : 0;
     if (tip > this.tip) this.good = now; this.tip = tip; // المتابعة ماضية ولو لم تكتمل كلمة (مد طويل)
@@ -158,7 +176,7 @@ export class Session {
     if (!lost) settled.forEach((v, i) => {
       const from = S.t[v.h0]; if (from < this.done - (v.w > this.told ? 0.5 : 0.02)) { prev = v.w; return; } // حُكم عليها من قبل (والزمن يتزحزح قليلًا بين قراءة وأخرى)
       // المتروك: ما بينها وبين التي قبلها. ومن بدأ من موضع آخر أو سورة أخرى لا يُحاسب إلا على أول آيته التي بدأ منها
-      if (prev === null && this.told < 0 && this.fresh) { prev = v.w - 1; while (W[prev]?.k === W[v.w].k && !W[prev].pre && !W[v.w].pre) prev--; }
+      if (prev === null && this.told < 0 && this.fresh) { prev = v.w - 1; while (!found.lone && W[prev]?.k === W[v.w].k && !W[prev].pre && !W[v.w].pre) prev--; }
       if (prev !== null && v.w > prev + 1 && v.w - prev <= 17) { let a = prev + 1; for (let w = a; w < v.w; w++) if (W[w].pre) a = w + 1; for (let w = a; w < v.w; w++) miss.push(w - pre); }
       const cutIn = this.torn && this.told < 0; // أول كلمة بعد البحث عن الموضع: أولها مختلط بما قبلها
       prev = this.told = v.w; this.done = S.t[v.h1] ?? now;
@@ -166,7 +184,7 @@ export class Session {
       const s = state[i], next = visits[i + 1];
       if (!s.ok && (cutIn || (next && next.w !== v.w + 1))) return; // قطعها ليعيد أو ينتقل: آخرها مختلط بما بعدها فلا يُحكم عليها
       const notes = s.ok ? this.notes(v, S) : [], early = this.early.get(v.w); this.early.delete(v.w);
-      const said = { w: v.w - pre, ok: s.ok, near: s.near, fix: s.fix, notes };
+      const said = { w: v.w - pre, ok: s.ok, near: s.near, fix: s.fix, ask: s.ask, notes };
       out.push(early?.sent ? { ...(s.ok && !notes.length ? early.said : said), sent: true } : said); // sent: عُرض خطؤها مبكرًا فلا يُعاد، ولا يسقط إن ضعف السماع بعده
     });
     // الكلمة التي هو فيها الآن: تظهر من نصفها إن طابق ما سُمع منها، ولا ينتظر آخرها (فقد يكون فيها مد طويل)

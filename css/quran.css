@@ -147,7 +147,7 @@
 .qr-rec__x svg { width: 18px; height: 18px; }
 .qr-rec__live { grid-column: 1 / -1; margin: 0; min-height: 2.7rem; padding: 2px 12px; border-radius: 16px; background: rgba(255, 255, 255, .06); display: flex; align-items: center; gap: .32em; overflow: hidden; white-space: nowrap; font-family: 'Uthmanic Hafs', 'Amiri Quran', 'Noto Naskh Arabic', serif; font-size: 1.5rem; line-height: 1.7; color: var(--cream); }
 .qr-rec__live bdi { flex: none; animation: qr-live .22s var(--ease-out) both; }
-.qr-rec__live .is-ok { color: #a9f5cf; } .qr-rec__live .is-err { color: #ff9d8f; text-decoration: underline wavy #ff7a68 2px; text-underline-offset: .3em; } .qr-rec__live .is-tj { color: #e3c2f7; }
+.qr-rec__live .is-ok { color: #a9f5cf; } .qr-rec__live .is-err { color: #ff9d8f; text-decoration: underline wavy #ff7a68 2px; text-underline-offset: .3em; } .qr-rec__live .is-tj { color: #e3c2f7; } .qr-rec__live .is-ask { color: #ffe08a; }
 .qr-rec__live.is-raw { justify-content: center; font-family: inherit; font-size: 1.05rem; opacity: .75; }
 @keyframes qr-live { from { opacity: 0; translate: 10px 0; } }
 @media (prefers-reduced-motion: reduce) { .qr-rec__live bdi { animation: none; } }
@@ -221,11 +221,13 @@
 .qr.is-blind .qr-w { transition: color .18s ease, background .18s ease; }
 .qr-w.is-peek { background: rgba(255, 215, 122, .6); }
 .qr-w.is-said:not(.is-ok):not(.is-err):not(.is-miss) { color: #17695f; }
+.qr-w.is-ask { background: rgba(214, 170, 30, .16); box-shadow: inset 0 -2px 0 #c99a16; cursor: pointer; }
 .qr-w.is-tj { text-decoration: underline wavy #9a4fc2 2px; text-underline-offset: .42em; text-decoration-skip-ink: none; background: rgba(154, 79, 194, .13); cursor: pointer; }
 .qr-rec__side { display: flex; gap: 8px; }
 .qr-rec__side .qr__opt { flex: 1; }
 .qr-rec__say.is-note { color: #e3c2f7; }
 .qr-rec__count { flex-wrap: wrap; gap: 2px 10px; }
+.qr-rec__count .is-ask { color: #ffe08a; }
 .qr-rec__count .is-tj { color: #d9b0f2; }
 .qr-how h2 { color: var(--gold); font-size: 1.25rem; padding-left: 44px; margin-bottom: 14px; }
 .qr-how__modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

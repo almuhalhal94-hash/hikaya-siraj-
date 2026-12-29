@@ -142,12 +142,14 @@ const seg = (v, a, b) => { // مدى المسموع المقابل لأصوات 
 // اللحن الجلي: حركة مكان حركة (weigh.js)، وحركة على ساكن، وشدّة متروكة، وحرف مكان حرف.
 // TILT: كم ترجح الحركة الأخرى حتى تُعدّ خطأ، وFAR: أبعد ما يكون الصوت عن الكلمة (بحركتها أو بالحركة التي سُمعت) وهي مقبولة وإن كتب النموذج بعض حروفها على غير وجهها.
 // الحدّان مضبوطان على قرّاء تعمّدوا الخطأ، وعلى قراءات متعلمين شهد لها مراجعون بأنها صحيحة، وعلى تلاوة العفاسي (انظر CLAUDE.md)
-export const LIMITS = { tilt: 0.5, far: 25, echo: 4, plain: 4 };
+// drop: كم يرجح سقوط حرف (وstill: سقوط حركته) من وسط الكلمة. ask: ما دون tilt بقليل: لا يُحسب خطأ، لكن يُطلب من القارئ أن يعيد الكلمة، وhalf مثلها لما سقط: فالطفل قد يخفي حرفًا وهو يقوله
+export const LIMITS = { tilt: -0.5, far: 25, echo: 4, plain: 4, drop: 6, still: 5, ask: 2.5, half: 3 };
 const LONG_OF = { 'َ': 'ا', 'ُ': 'ۥ', 'ِ': 'ۦ' }, short = c => SHORT_OF[c] || c;
 const more = ({ want, got, k }, s) => {
   const on = s[k - 1], next = s[k + 1];
   if (want === 'ُ' && got === 'ِ' && (next === 'ي' || (on === 'ي' && s[k - 2] === 'ُ'))) return Infinity; // «الغُيوب»: تُسمع كسرة عند كثير ممن يقرؤها صحيحة، وهي قراءة متواترة لغير حفص
   if (want === 'ِ' && got === 'َ' && on === 'ع') return 8; // «عِلم»: العين تفتح الكسرة بعدها
+  if (want === 'َ' && got === 'ِ' && next !== 'ي') return -1.5; // النموذج يميل إلى الفتحة، فيكفي الكسرةَ دليلٌ أقل («نِستعين»)
   return want === 'َ' && ((next === 'ي' && got === 'ِ') || (next === 'و' && got === 'ُ')) ? 2 : 0; // اللين: «عَليهم» و«قَوم»
 };
 function clearMistake(v, S) {
@@ -194,10 +196,12 @@ export function wordState(v, S) {
   }
   for (const [, i] of v.extra) if (!isV(S.heard[i]) && S.heard[i] !== 'ڇ' && S.heard[i] !== S.heard[i - 1] && S.p[i] > 0.7) bad += 0.5;
   const tol = cons <= 2 ? 0.5 : cons <= 4 ? 1 : 1.5, close = bad <= tol || w.gap - Math.max(0, w.r) <= LIMITS.far;
-  const said = () => { let i = v.map[w.k]; for (let k = w.k; i < 0 && k > 0;) i = v.map[--k]; return i < 0 ? Math.min(v.h0, S.heard.length - 1) : i; }; // موضع الحركة فيما سُمع
-  const swap = close && w.r > LIMITS.tilt + w.extra ? { t: 'vowel', want: w.want, got: w.got, on: v.s[w.k - 1] || '', end: w.end, k: w.k, i: said(), plain: w.r - w.extra > LIMITS.plain } : null;
-  const clear = swap || close ? swap || clearMistake(v, S) || (twin && { t: 'letter', ...twin }) : null; // الكلمة أقرب إلى الصحة لكن فيها لحن جلي
-  return { ok: close && !clear, near: close, bad, cons, fix: clear || letter };
+  const said = at => { let i = v.map[at]; for (let k = at; i < 0 && k > 0;) i = v.map[--k]; return i < 0 ? Math.min(v.h0, S.heard.length - 1) : i; }; // موضع الحركة فيما سُمع
+  const swap = close && w.r > LIMITS.tilt + w.extra ? { t: 'vowel', want: w.want, got: w.got, on: v.s[w.k - 1] || '', end: w.end, k: w.k, i: said(w.k), plain: w.r - w.extra > LIMITS.plain } : null;
+  const d = w.drop, gone = close && d && d.r > LIMITS.half ? { t: d.vowel ? 'still' : 'drop', on: d.vowel ? v.s[d.k - 1] || '' : d.c, want: d.vowel ? d.c : '', k: d.k, i: said(d.k) } : null, lost = gone && d.r > (d.vowel ? LIMITS.still : LIMITS.drop) ? gone : null;
+  const clear = swap || close ? swap || clearMistake(v, S) || lost || (twin && { t: 'letter', ...twin }) : null; // الكلمة أقرب إلى الصحة لكن فيها لحن جلي
+  const ok = close && !clear, ask = ok && w.r > LIMITS.tilt + w.extra - LIMITS.ask ? { t: 'vowel', want: w.want, got: w.got, on: v.s[w.k - 1] || '', end: w.end } : ok ? gone : null;
+  return { ok, near: close, bad, cons, fix: clear || letter, ask };
 }
 
 /** سرعة القارئ: ثواني الحركة الواحدة من مدوده الطبيعية */

@@ -7,6 +7,7 @@ const V = PH.length + 1, FLOOR = -12, NONE = -1e9, ID = new Map(PH.map((c, i) =>
 const SHORT = { 'ا': 'َ', 'ۥ': 'ُ', 'ۦ': 'ِ' }, SILENT = 'ڇۜـؙ';
 // ما يُعدّ صوتًا واحدًا هنا: الحركة وحرف مدها (المدود لها حكم آخر)، والنون والميم ظاهرتين ومخفاتين
 const SAME = { 'َ': 'َاٲ۪', 'ُ': 'ُۥ', 'ِ': 'ِۦ', 'ن': 'نں', 'ں': 'ںن', 'م': 'م۾', '۾': '۾مں' };
+const WEAK = 'ءهنميوع';
 const sum = (a, b) => a > b ? a + Math.log1p(Math.exp(b - a)) : b > -1e8 ? b + Math.log1p(Math.exp(a - b)) : a;
 
 /** أصوات الكلمة بلا تكرار: [[الصوت، موضعه في النص]] */
@@ -16,20 +17,20 @@ function sounds(s) {
   return out;
 }
 
-/** v: زيارة كلمة من follow، S: ناتج decodeFrames. يعيد {r: كم ترجح الحركة الأخرى (لوغاريتم)، want، got، k: موضعها في النص، gap: بُعد الصوت عن الكلمة المكتوبة}.
+/** v: زيارة كلمة من follow، S: ناتج decodeFrames. يعيد {r: كم ترجح الحركة الأخرى (لوغاريتم)، want، got، k: موضعها في النص، gap: بُعد الصوت عن الكلمة المكتوبة، drop: أرجح ما سقط من وسطها {r، k، c، vowel}}.
  *  more: ما يُشترط من الرجحان فوق المعتاد لمواضع بعينها (extra) */
 export function weigh(v, S, more = () => 0) {
   const { lp, fr } = S, end = fr[fr.length - 1], from = Math.max(S.lo, v.h0 ? fr[v.h0 - 1] + 1 : (fr[0] ?? 0) - 15), T = Math.min(end, fr[v.h1] ?? end) - from;
-  const word = sounds(v.s), best = { r: NONE, extra: 0, gap: Infinity };
+  const word = sounds(v.s), best = { r: NONE, extra: 0, gap: Infinity, drop: null };
   if (T < 2 || !word.length) return best;
   const rows = new Map(), row = c => {
     if (!rows.has(c)) { const ids = [...(SAME[c] || c)].map(x => ID.get(x)); rows.set(c, Float64Array.from({ length: T }, (_, t) => { let x = NONE; for (const i of ids) x = sum(x, lp[(from + t) * V + i]); return Math.max(x, FLOOR); })); }
     return rows.get(c);
   };
   const rest = Float64Array.from({ length: T }, (_, t) => { const a = (from + t) * V; return Math.max(FLOOR, sum(lp[a], sum(lp[a + ID.get('ڇ')], lp[a + ID.get('ۜ')]))); });
-  const N = 2 * word.length + 1; let a = new Float64Array(N), b = new Float64Array(N);
-  const score = (at, other) => { // احتمال الكلمة كلها، وفي موضع at حركة أخرى. يجوز أن يطول الصوت أو يُضعَّف
-    const cs = word.map(([c], i) => i === at ? other : c), e = cs.map(row);
+  const has = word.map(x => x[0]); let a = new Float64Array(2 * word.length + 1), b = new Float64Array(2 * word.length + 1);
+  const score = cs => { // احتمال هذه الأصوات في مدى الكلمة. يجوز أن يطول الصوت أو يُضعَّف
+    const e = cs.map(row), N = 2 * cs.length + 1;
     a.fill(NONE); a[0] = rest[0]; a[1] = e[0][0];
     for (let t = 1; t < T; t++) {
       for (let s = 0; s < N; s++) {
@@ -41,9 +42,15 @@ export function weigh(v, S, more = () => 0) {
     }
     return sum(a[N - 1], a[N - 2]);
   };
-  const written = score(-1); let top = 0;
+  const written = score(has); let top = 0;
   for (let t = 0; t < T; t++) { let m = NONE; for (let i = 0, q = (from + t) * V; i < V; i++) if (lp[q + i] > m) m = lp[q + i]; top += m; }
   best.gap = top - written;
-  word.forEach(([c, k], i) => { if (HAR.includes(c)) for (const x of HAR) if (x !== c) { const w = { k, want: c, got: x, end: i === word.length - 1 }, extra = more(w, v.s); if (extra === Infinity) continue; const r = score(i, x) - written; if (r - extra > best.r - best.extra) Object.assign(best, w, { r, extra }); } });
+  word.forEach(([c, k], i) => { if (HAR.includes(c)) for (const x of HAR) if (x !== c) { const w = { k, want: c, got: x, end: i === word.length - 1 }, extra = more(w, v.s); if (extra === Infinity) continue; const r = score(has.map((c, q) => q === i ? x : c)) - written; if (r - extra > best.r - best.extra) Object.assign(best, w, { r, extra }); } });
+  // حرف أو حركة سقطت من وسط الكلمة (أولها وآخرها يضعفان في السمع والوقف فلا يُحكم عليهما)
+  for (let i = 1; i < word.length - 1; i++) {
+    const [c, k] = word[i]; if ('ں۾'.includes(c)) continue;
+    const cs = has.filter((_, q) => q !== i && !(q === i + 1 && has[i - 1] === has[i + 1])), r = score(cs) - written - (WEAK.includes(c) ? 2 : 0);
+    if (!best.drop || r > best.drop.r) best.drop = { r, k, c, vowel: HAR.includes(c) };
+  }
   return best;
 }

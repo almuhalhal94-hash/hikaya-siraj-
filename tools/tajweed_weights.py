@@ -28,6 +28,7 @@ for i in list(g.initializer):
         k=nm[2:] if nm.startswith('m.') else None
         if k not in new:
             c=[x for x in D.get(tuple(a.shape),[]) if np.allclose(x[1],a,atol=1e-5)];
+            if nm=='taf_w':k='heads.tafkheem_or_taqeeq.weight';i.CopyFrom(N.from_array(np.ascontiguousarray(new[k].T),nm));nf+=1;continue
             if not c:print('؟',nm,a.shape);continue
             k=c[0][0];w=new[k].T if c[0][2] else new[k]
         else:w=new[k]

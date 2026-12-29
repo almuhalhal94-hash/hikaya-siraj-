@@ -26,7 +26,7 @@ export function tasmee(ctx) {
       <p class="qr-rec__live" dir="rtl"></p>
       <button type="button" class="qr-rec__x"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg></button>
       <button type="button" class="qr-rec__orb">${MIC}<i></i></button>
-      <div class="qr-rec__info"><b class="qr-rec__say" aria-live="polite"></b><span class="qr-rec__count"><em class="is-ok"></em><em class="is-err"></em><em class="is-miss"></em><em class="is-tj"></em></span></div>
+      <div class="qr-rec__info"><b class="qr-rec__say" aria-live="polite"></b><span class="qr-rec__count"><em class="is-ok"></em><em class="is-err"></em><em class="is-miss"></em><em class="is-ask"></em><em class="is-tj"></em></span></div>
       <div class="qr-rec__side"><button type="button" class="qr__opt qr-rec__hint" hidden></button><button type="button" class="qr__opt qr-rec__done"></button></div>
     </div>`);
   root.append(panel);
@@ -47,16 +47,17 @@ export function tasmee(ctx) {
     if (live.classList.contains('is-raw')) { live.classList.remove('is-raw'); live.replaceChildren(); }
     const had = new Map([...live.children].map(x => [Number(x.dataset.i), x]));
     had.forEach((b, i) => line.includes(i) || b.remove());
-    line.forEach(i => { let b = had.get(i); if (!b) { b = document.createElement('bdi'); b.dataset.i = i; b.textContent = txt(words[i]); live.append(b); } const s = wst.get(i)?.s; b.className = s === 'err' ? 'is-err' : s === 'ok' ? (allNotes().some(x => x.w === i) ? 'is-tj' : 'is-ok') : ''; });
+    line.forEach(i => { let b = had.get(i); if (!b) { b = document.createElement('bdi'); b.dataset.i = i; b.textContent = txt(words[i]); live.append(b); } const s = wst.get(i)?.s; b.className = s === 'err' ? 'is-err' : s === 'ok' ? (allNotes().some(x => x.w === i) ? 'is-tj' : wst.get(i).ask ? 'is-ask' : 'is-ok') : ''; });
     live.scrollLeft = -live.scrollWidth; // آخر ما قيل يبقى ظاهرًا
   }
 
   const allNotes = () => [...notes.values()].flat();
+  const askList = () => [...wst].filter(([, v]) => v.s === 'ok' && v.ask).map(([i]) => i);
   const paintCount = () => {
     stats.ok = stats.err = stats.miss = 0; wst.forEach(v => stats[v.s]++); stats.tj = allNotes().length;
-    const [a, b, c, d] = panel.querySelectorAll('.qr-rec__count em');
+    const [a, b, c, q, d] = panel.querySelectorAll('.qr-rec__count em');
     a.textContent = `✓ ${num(stats.ok)}`; b.textContent = `✗ ${num(stats.err)}`; c.textContent = fill(t.rec_missed, { n: num(stats.miss) }); d.textContent = fill(t.rec_tj, { n: num(stats.tj) });
-    b.hidden = !stats.err; c.hidden = !stats.miss; d.hidden = !stats.tj;
+    const asks = askList().length; q.textContent = fill(t.rec_ask_n, { n: num(asks) }); q.hidden = !asks; b.hidden = !stats.err; c.hidden = !stats.miss; d.hidden = !stats.tj;
   };
   // كلمة المصحف داخل الرسالة تُكتب بخطه
   const setSay = (s, hold = 0) => { if (!hold && Date.now() < toast) return; toast = hold ? Date.now() + hold : 0; say.replaceChildren(...s.split(/(﴿[^﴾]*﴾)/).filter(Boolean).map(x => { if (x[0] !== '﴿') return x; const q = document.createElement('bdi'); q.className = 'qr-rec__q'; q.textContent = x.slice(1, -1); return q; })); say.classList.toggle('is-note', !!hold); };
@@ -189,7 +190,7 @@ export function tasmee(ctx) {
     p = m.at; top = Math.max(top, p);
     paintCount();
     // أتمّ سورة: إن سكت بعدها فقد انتهى، وإن وصلها بالتي تليها في الصفحة مضينا معه
-    if (atEnd(p) && m.words.length) { clearTimeout(rest); rest = setTimeout(() => { if (!on || !listening) return; if (!stats.err && !stats.miss && !stats.tj) finish(); else if (!fixMode) { fixMode = true; target?.classList.remove('is-target'); target = null; nowAyah(); } }, p >= words.length ? 300 : 3500); }
+    if (atEnd(p) && m.words.length) { clearTimeout(rest); rest = setTimeout(() => { if (!on || !listening) return; if (!stats.err && !stats.miss && !stats.tj && !askList().length) finish(); else if (!fixMode) { fixMode = true; target?.classList.remove('is-target'); target = null; nowAyah(); } }, p >= words.length ? 300 : 3500); }
     else if (m.words.length && !atEnd(p)) fixMode = false;
     nowAyah();
   }
@@ -199,9 +200,9 @@ export function tasmee(ctx) {
     list.forEach(x => {
       const prev = wst.get(x.w), had = notes.get(x.w);
       if (x.ok) {
-        wst.set(x.w, { s: 'ok' }); if (prev && prev.s !== 'ok') { fixed++; }
+        wst.set(x.w, { s: 'ok', ask: x.ask }); if (prev && (prev.s !== 'ok' || prev.ask) && !x.ask) { fixed++; }
         if (strict) { if (x.notes.length) { notes.set(x.w, x.notes); if (!had) fresh.push(...x.notes); } else if (had) { notes.delete(x.w); fixed++; } }
-        paint(x.w, !!prev && (prev.s !== 'ok' || (had && !x.notes.length)));
+        paint(x.w, !!prev && !x.ask && (prev.s !== 'ok' || prev.ask || (had && !x.notes.length)));
         new Set([...(had || []), ...x.notes].map(y => y.w)).forEach(i => i !== x.w && paint(i));
       } else if (x.near || prev?.s !== 'ok') { // آخر قراءة هي المعتبرة إن كان الخطأ بيّنًا؛ وما لم يتضح لا يُلغي قراءة صحيحة
         wst.set(x.w, { s: 'err', fix: x.fix }); notes.delete(x.w); paint(x.w);
@@ -220,6 +221,7 @@ export function tasmee(ctx) {
     el.classList.remove('is-ok', 'is-err', 'is-miss'); el.classList.add(`is-${s}`, 'is-said');
     el.classList.toggle('is-fixed', !!fixed && s === 'ok');
     el.classList.toggle('is-tj', s === 'ok' && allNotes().some(x => x.w === i));
+    el.classList.toggle('is-ask', s === 'ok' && !!wst.get(i).ask);
     if (fixed) sparkle(el, { count: 10, power: 4 });
   }
   const fix = x => rules[x.c].fix?.[x.k] || Object.values(rules[x.c].fix || { a: ['', ''] })[0];
@@ -233,13 +235,16 @@ export function tasmee(ctx) {
     return [t.rec_clear_t[f.t === 'vowel' && f.end ? 'end' : f.t], text];
   };
 
+  /** كلمة لم يتبيّن نطقها: أي حركة أو حرف يوضّحه */
+  const asking = f => fill(t.rec_ask, { what: f.t === 'drop' ? fill(t.rec_ask_l, { on: ON[f.on] ?? f.on }) : fill(t.rec_ask_v, { h: t.harakat[HARAKA[f.want]], on: ON[f.on] ?? f.on }) });
+
   // غيبًا: تلميح يكشف الكلمة التالية لحظة
   hint.addEventListener('click', () => { sfx.tap(); let i = p; while (words[i]?.pre) i++; if (i >= words.length) return; const el = elOf(i); el.classList.add('is-peek'); setTimeout(() => el.classList.remove('is-peek'), 1600); });
 
   // لمس كلمة عليها علامة: ما الخطأ، واسم الحكم، والصحيح بصوت العفاسي
   root.addEventListener('click', e => {
     if (!on) return;
-    const el = e.target.closest('.qr-w.is-err, .qr-w.is-miss, .qr-w.is-tj');
+    const el = e.target.closest('.qr-w.is-err, .qr-w.is-miss, .qr-w.is-ask, .qr-w.is-tj');
     if (!el) { const ay = e.target.closest('.qr-ayah, .qr-other'); if (ay) { e.stopPropagation(); sfx.tap(); moveTo(Number(ay.dataset.s || n), Number(ay.dataset.k), true); } return; } // لمس آية: التسميع من عندها
     e.stopPropagation();
     const ay = el.closest('.qr-ayah, .qr-other'), m = Number(ay.dataset.s || n), k = Number(ay.dataset.k), u = [...ay.querySelectorAll('.qr-w')].indexOf(el);
@@ -264,6 +269,7 @@ export function tasmee(ctx) {
       const [name, did] = mistake(st.fix);
       card(name, '#e0483a', did, t.rec_err_fix);
     }
+    else if (st.ask) card(t.rec_ask_t, '#c99a16', asking(st.ask), t.rec_err_fix);
     mine.forEach(x => { const [did, right] = fix(x); card(rules[x.c].name, rules[x.c].color, x.letter ? `${did} ${fill(t.rec_at_letter, { x: x.letter })}` : did, right, x.c); });
     $('.qr-fix__play').textContent = t.rec_listen_word; $('.qr-fix__all').textContent = t.rec_listen;
     $('.qr-fix__ay').textContent = fill(t.rec_in_ayah, { a: num(k + 1) }); $('.qr-fix__ayah').textContent = ayah.join(' ');
@@ -287,9 +293,10 @@ export function tasmee(ctx) {
       ctx.mark(m, { recited: true });
     });
     const body = html(`<div class="qr-sum"><h2></h2><p class="qr-sum__big"></p><p class="qr-sum__p"></p><div class="qr-sum__tj" hidden><h3></h3><ul></ul></div><div class="qr-sum__btns"><button type="button" class="btn qr-sum__again"></button><button type="button" class="qr__opt qr-sum__close"></button></div></div>`);
-    body.querySelector('h2').textContent = !total ? t.rec_none : clean ? (fixedAll ? t.rec_fixed_all : t.rec_great) : t.rec_good;
+    body.querySelector('h2').textContent = !total ? t.rec_none : clean ? (fixedAll ? t.rec_fixed_all : askList().length ? t.rec_good_ask : t.rec_great) : t.rec_good;
     body.querySelector('.qr-sum__big').textContent = total ? fill(t.rec_score, { ok: num(stats.ok), all: num(total) }) : '';
     body.querySelector('.qr-sum__p').textContent = !total ? t.rec_none_p : clean && fixedAll ? t.rec_fixed_hint : star ? fill(t.rec_star, { name: star }) : !clean ? t.rec_fix_hint : t.rec_keep;
+    const asks = askList();
     const by = new Map(); allNotes().forEach(x => by.set(x.c, (by.get(x.c) || []).concat(x)));
     let close;
     if (by.size) {
@@ -300,6 +307,11 @@ export function tasmee(ctx) {
         box.querySelector('ul').append(li);
       });
     } else if (strict && total) { const s = document.createElement('p'); s.className = 'qr-sum__p'; s.textContent = t.rec_sum_ok; body.querySelector('.qr-sum__btns').before(s); }
+    if (asks.length) {
+      const box = html('<div class="qr-sum__tj"><h3></h3><ul><li><span></span></li></ul></div>'); box.querySelector('h3').textContent = t.rec_ask_p;
+      asks.slice(0, 12).forEach(i => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt(words[i]); b.addEventListener('click', () => { close(); show(words[i]); openFix(i); }); box.querySelector('span').append(b); });
+      body.querySelector('.qr-sum__tj').before(box);
+    }
     body.querySelector('.qr-sum__again').textContent = t.rec_again;
     body.querySelector('.qr-sum__close').textContent = t.rec_review;
     close = ctx.sheet(body);
@@ -312,7 +324,7 @@ export function tasmee(ctx) {
   function reset() {
     on = false; clearTimeout(rest); pauseListen(); engine?.end(); hush();
     root.classList.remove('is-rec', 'is-blind'); panel.hidden = true;
-    root.querySelectorAll('.qr-w').forEach(x => x.classList.remove('is-ok', 'is-err', 'is-miss', 'is-said', 'is-fixed', 'is-tj', 'is-peek'));
+    root.querySelectorAll('.qr-w').forEach(x => x.classList.remove('is-ok', 'is-err', 'is-miss', 'is-said', 'is-fixed', 'is-tj', 'is-ask', 'is-peek'));
     target?.classList.remove('is-target'); target = null;
     wst.clear(); notes.clear(); fixMode = summed = false; fixedAll = toast = 0;
   }
