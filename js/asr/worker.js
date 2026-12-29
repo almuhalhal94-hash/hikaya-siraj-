@@ -48,6 +48,6 @@ onmessage = async ({ data }) => {
     else if (data.type === 'begin') session.begin(data.words, data.at, data.before, data.pages, data.chosen);
     else if (data.type === 'seek') session.seek(data.at, data.chosen);
     else if (data.type === 'pcm') await session.push(data.x);
-    else if (data.type === 'end') { await session.end(); if (data.id) postMessage({ type: 'flushed', id: data.id }); }
+    else if (data.type === 'end') { await session.end(data.cut); if (data.id) postMessage({ type: 'flushed', id: data.id }); }
   } catch (err) { postMessage({ type: 'error', load: data.type === 'load', message: String(err?.message || err) }); }
 };

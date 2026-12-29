@@ -37,7 +37,8 @@ export function begin(words, at, before, pages, chosen, on) { listenFn = on; wor
 export const seek = (at, chosen) => worker?.postMessage({ type: 'seek', at, chosen });
 export function end() { listenFn = null; }
 const feed = x => worker?.postMessage({ type: 'pcm', x }, [x.buffer]);
-const breath = () => worker?.postMessage({ type: 'end' });
+/** cut: قُطع الاستماع والقارئ يتكلم (لمس الشاشة)، فليس وقفًا منه على الكلمة */
+const breath = (cut = false) => worker?.postMessage({ type: 'end', cut });
 /** ينتظر حتى يُحكم على كل ما وصل */
 export const flush = () => new Promise(res => { if (!worker) { res(); return; } const id = ++seq; flushes.set(id, res); worker.postMessage({ type: 'end', id }); setTimeout(res, 6000); });
 
@@ -86,7 +87,7 @@ export class Listener {
     if (still < 3000 || this.opening || document.visibilityState !== 'visible') return;
     if (!this.dead) { this.dead = true; this.tries = 0; this.onTrouble?.('dead'); }
     if (this.tries++ > 3) { this.onTrouble?.('gone'); return; }
-    if (this.gate.talking) { this.gate.talking = false; breath(); this.onSpeech?.(false); }
+    if (this.gate.talking) { this.gate.talking = false; breath(true); this.onSpeech?.(false); }
     this.opening = true; this.beat = Date.now(); this.close();
     try { await this.open(); if (!this.live) this.close(); } catch { /* يُعاد بعد ثوانٍ */ } finally { this.opening = false; }
   }
@@ -138,7 +139,7 @@ export class Listener {
   }
   stop() {
     this.live = false; clearInterval(this.timer); document.removeEventListener('visibilitychange', this.wake);
-    if (this.gate?.talking) { this.gate.talking = false; breath(); }
+    if (this.gate?.talking) { this.gate.talking = false; breath(true); }
     this.close();
   }
 }
