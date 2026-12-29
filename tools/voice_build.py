@@ -15,7 +15,7 @@
   python3 tools/voice_build.py text <id>               نص التوليد (المقاطع مفصولة بأسطر)
   python3 tools/voice_build.py build <id> <raw.wav> "وصف الصوت"
 """
-import json, re, subprocess, sys, tempfile, wave
+import fcntl, json, re, subprocess, sys, tempfile, wave
 from pathlib import Path
 import numpy as np
 
@@ -273,6 +273,8 @@ def build(sid, raw, desc):
         elif key == 'lesson': entry['lesson'] = clip
         else: entry['scenes'].append(clip)
 
+    lock = open(ROOT / '.git/voice.lock', 'w')
+    fcntl.flock(lock, fcntl.LOCK_EX)  # يسمح ببناء عدة حكايات معًا دون أن تكتب إحداها فوق الأخرى
     path = ROOT / 'content/voice.json'
     data = json.load(open(path))
     data[sid] = entry
