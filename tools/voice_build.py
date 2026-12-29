@@ -277,6 +277,7 @@ def build(sid, raw, desc):
     fcntl.flock(lock, fcntl.LOCK_EX)  # يسمح ببناء عدة حكايات معًا دون أن تكتب إحداها فوق الأخرى
     path = ROOT / 'content/voice.json'
     data = json.load(open(path))
+    if data.get(sid, {}).get('options'): entry['options'] = data[sid]['options']  # خيارات السؤال تُسجَّل وحدها
     data[sid] = entry
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('],"', '],\n"') + '\n')
     print(sid, [c['ms'] for c in entry['scenes']], 'ok')
