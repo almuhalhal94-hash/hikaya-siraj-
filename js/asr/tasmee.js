@@ -1,7 +1,7 @@
 // «سمّعني»: يسمع القارئ من المايك ويمرّر صوته أولًا بأول إلى عامل التسميع في الخلفية (worker.js).
 // الصوت لا يغادر الجهاز ولا يُحفظ: يُمرَّر إلى النموذج ثم يُرمى.
-const MODEL = new URL('../../assets/tajweed/stream2.onnx', import.meta.url).href;
-const TOTAL = 23182696, CACHE = 'siraj-asr-4';
+const MODEL = new URL('../../assets/tajweed/stream3.onnx', import.meta.url).href;
+const TOTAL = 23182696, CACHE = 'siraj-asr-5';
 export const MODEL_MB = Math.round(TOTAL / 1048576);
 
 export const supported = () => !!(navigator.mediaDevices?.getUserMedia && window.Worker && window.WebAssembly && window.caches && window.isSecureContext);

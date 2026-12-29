@@ -7,7 +7,7 @@ import { Session } from './session.js';
 ort.env.wasm.wasmPaths = new URL('../../assets/vendor/ort/', import.meta.url).href;
 ort.env.wasm.numThreads = 1;
 
-const CACHE = 'siraj-asr-4'; // الاسم نفسه في tasmee.js
+const CACHE = 'siraj-asr-5'; // الاسم نفسه في tasmee.js
 let model = null, session = null;
 
 // التحميل مع نسبة التقدّم، ومن ذاكرة المتصفح إن سبق
@@ -39,7 +39,7 @@ async function load({ url, total }) {
   model = await ort.InferenceSession.create(new Uint8Array(buf), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
   await run({ mel: new Float32Array(80 * 100).fill(-1), F: 100, at: 0, skip: 0, P: 0, past: Array(12).fill(new Float32Array(0)) }); // تسخين: أول قراءة أبطأ من غيرها
   session = new Session(run, m => postMessage(m));
-  ['siraj-asr-1', 'siraj-asr-2', 'siraj-asr-3'].forEach(k => caches.delete(k).catch(() => {})); // النماذج القديمة
+  ['siraj-asr-1', 'siraj-asr-2', 'siraj-asr-3', 'siraj-asr-4'].forEach(k => caches.delete(k).catch(() => {})); // النماذج القديمة
 }
 
 onmessage = async ({ data }) => {
