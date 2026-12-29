@@ -11,6 +11,9 @@
 لا تُعاد المعالجة لمقطع فيه recite (آمنة للتكرار).
 
 الاستعمال: python3 tools/voice_recite.py [id ...]   (بلا معرّف = كل الحكايات المسجّلة في voice.json)
+  python3 tools/voice_recite.py id/s3 ...   يعيد تركيب تلاوة موجودة بعد ضبط قصها (tools/recite_cuts.py)
+  python3 tools/voice_recite.py options     خيارات الأسئلة التي نصها آية
+وبعده دائمًا: python3 tools/recite_check.py [id ...]
 """
 import json, os, re, ssl, subprocess, sys, unicodedata, urllib.request
 from pathlib import Path
@@ -53,6 +56,7 @@ def mushaf():
 
 
 QURAN = None
+CUTS = json.loads((ROOT / 'tools/voice/recite_cuts.json').read_text()) if (ROOT / 'tools/voice/recite_cuts.json').exists() else {}
 AUDIT = []
 
 
@@ -107,7 +111,11 @@ def recitation(s, a, w0, w1):
     """قطعة التلاوة ([عيّنات]) وبداية كل كلمة فيها بالـms."""
     info = get(f'https://api.quran.com/api/v4/recitations/7/by_ayah/{s}:{a}?fields=segments', f'seg/{s}_{a}.json')
     f = info['audio_files'][0]
-    segs = [g for g in f['segments'] if len(g) >= 4]
+    segs = []
+    for g in f['segments']:  # توقيت واحد لكلمتين (61:14 «إلى الله») يُقسم بينهما بالتساوي
+        if len(g) < 4: continue
+        m = max(1, g[1] - g[0])
+        segs += [[g[0] + j, g[0] + j + 1, g[2] + (g[3] - g[2]) * j // m, g[2] + (g[3] - g[2]) * (j + 1) // m] for j in range(m)]
     mp3 = get(f'https://verses.quran.com/{f["url"]}', f'mp3/{s:03d}{a:03d}.mp3', binary=True)
     x = decode(mp3)
     toks = next(w for ss, aa, w in QURAN if ss == s and aa == a)
@@ -119,9 +127,17 @@ def recitation(s, a, w0, w1):
         seg_of[k] = real.index(k) if k in real else seg_of.get(k - 1, 0)
     last_word = w1 >= real[-1]
     first, last = edges(x)
+    fix = CUTS.get(f'{s}:{a}:{w0}:{w1}')
+    if fix:  # موضع ضُبط بالسماع (tools/recite_cuts.py)
+        piece = x[int(fix['cut'][0] * SR / 1000):int(fix['cut'][1] * SR / 1000)].copy()
+        if 'skip' in fix:  # أعاد الشيخ ما قبل الوقفة: يُترك أحد المرّتين عند السكتتين
+            u, v = (int((t - fix['cut'][0]) * SR / 1000) for t in fix['skip']); piece = np.concatenate([piece[:u], piece[v:]])
+        fi, fo = int((0.02 if fix['cut'][0] else 0.005) * SR), int(0.1 * SR)
+        piece[:fi] *= np.linspace(0, 1, fi); piece[-fo:] *= np.linspace(1, 0, fo)
+        return piece, list(fix['words'])
     # الكلمات في التلاوة موصولة: البداية عند بداية الكلمة تقريبًا (لا تأخذ مدّ الكلمة قبلها)
-    start = first if w0 <= real[0] else quiet(x, segs[seg_of[w0]][2], 50, 30)
-    end = last + 60 if last_word else quiet(x, segs[seg_of[w1]][3] + 40, 80, 60)
+    start = max(0, first - 200) if w0 <= real[0] else quiet(x, segs[seg_of[w0]][2], 50, 30)
+    end = min(len(x) * 1000 // SR, last + 250) if last_word else quiet(x, segs[seg_of[w1]][3] + 40, 80, 60)
     # إن وقف الشيخ بعد الكلمة الأخيرة ثم أعاد ما قبلها (يدخل في توقيتها): القص عند أول وقفة
     r = 20 * np.log10(rms_frames(x)); w = segs[seg_of[w1]]
     for t in range((w[2] + 300) // 10, min(len(r), w[3] // 10) - 15):
@@ -132,7 +148,7 @@ def recitation(s, a, w0, w1):
         lv = r[min(len(r) - 1, t // 10)]
         if cut and lv > r.max() - 30:
             AUDIT.append(f'{s}:{a} {name} القص عند {t}ms في صوت ({lv - r.max():.0f} dB): للسماع')
-    fi, fo = int(0.02 * SR), int((0.06 if last_word else 0.14) * SR)
+    fi, fo = int((0.005 if w0 <= real[0] else 0.02) * SR), int((0.06 if last_word else 0.14) * SR)
     piece[:fi] *= np.linspace(0, 1, fi); piece[-fo:] *= np.linspace(1, 0, fo)
     starts = [max(0, segs[seg_of[k]][2] - start) for k in range(w0, w1 + 1)]
     return piece, starts
@@ -227,20 +243,90 @@ def process(sid, key, clip, text):
                     '-c:a', 'libmp3lame', '-b:a', '64k', str(tmp)], input=raw, check=True)
     clip['words'] = words; clip['ayah'] = new_ayah; clip['recite'] = recite
     clip['ms'] = round(len(y) * 1000 / SR)
+    tidy(clip, idx)
     return True
+
+
+def tidy(clip, idx):
+    """كلمة الراوي لا تضيء أثناء التلاوة: ما قبل الآية قبلها وما بعدها بعدها، والأوقات لا ترجع إلى الوراء."""
+    w = clip['words']
+    for wi, (r0, r1) in zip(idx, clip['recite']):
+        for i in range(wi[0]): w[i] = min(w[i], r0 - 60)
+        for i in range(wi[-1] + 1, len(w)): w[i] = min(clip['ms'], max(w[i], r1 + 60))
+    for i in range(1, len(w)): w[i] = max(w[i], w[i - 1])
+
+
+def redo(sid, key, clip, text):
+    """يستبدل التلاوة الموجودة في مقطع بقصّها الجديد ويحرّك ما بعدها (لتصحيح قص قديم)."""
+    toks, x = tokens(text), decode(ROOT / clip['src'])
+    idx, cur, run = [], [], False
+    for i, (tk, kind) in enumerate(toks):
+        if kind == 'ayah': cur.append(i); run = True
+        elif run and not norm(tk): continue
+        elif run: idx.append(cur); cur = []; run = False
+    if cur: idx.append(cur)
+    groups = runs(text); assert len(groups) == len(idx) == len(clip['recite']) and len(toks) == len(clip['words'])
+    out, pos, shift, words, inside = [], 0, 0, list(clip['words']), set()
+    moves, rec2, ay2 = [], [], []
+    for (r0, r1), group, wi, cue in zip(clip['recite'], groups, idx, clip.get('ayah') or [None] * len(idx)):
+        pieces, starts, t = [], [], 0
+        for bi, block in enumerate(group):
+            if bi: pieces.append(np.zeros(int(JOIN * SR / 1000), np.float32)); t += JOIN
+            for ref in locate(block.split(' ')):
+                p, st = recitation(*ref); starts += [t + s for s in st]; pieces.append(p); t += len(p) * 1000 // SR
+        rec = loud(np.concatenate(pieces)); assert len(starts) == len(wi)
+        out += [x[int(pos * SR / 1000):int(r0 * SR / 1000)], rec]; pos = r1; n0 = r0 + shift; ms = len(rec) * 1000 // SR
+        for i, s in zip(wi, starts): words[i] = n0 + s
+        for i in range(wi[0], wi[-1] + 1):
+            if i not in wi: words[i] = words[i - 1]
+            inside.add(i)
+        rec2.append([n0, n0 + ms]); ay2.append(cue + shift if cue is not None else None)
+        moves.append((wi[-1], ms - (r1 - r0))); shift += ms - (r1 - r0)
+    out.append(x[int(pos * SR / 1000):])
+    for i, w in enumerate(clip['words']):
+        if i not in inside: words[i] = w + sum(d for at, d in moves if i > at)
+    y = np.concatenate(out)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '64k', str(ROOT / clip['src'])],
+                   input=(np.clip(y, -1, 1) * 32767).astype(np.int16).tobytes(), check=True)
+    clip['words'], clip['recite'], clip['ms'] = words, rec2, round(len(y) * 1000 / SR)
+    if clip.get('ayah'): clip['ayah'] = ay2
+    tidy(clip, idx)
+    return True
+
+
+def options(data):
+    """خيارات الأسئلة التي نصها آية: من التلاوة نفسها لا بصوت الراوي."""
+    global QURAN
+    QURAN = QURAN or mushaf()
+    for sid, ref in OPTIONS.items():
+        rec = loud(recitation(*ref)[0]); src = f'assets/voice/{sid}/o1.mp3'
+        edge = np.zeros(int(0.08 * SR), np.float32); y = np.concatenate([edge, rec, edge])
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '64k', str(ROOT / src)],
+                       input=(np.clip(y, -1, 1) * 32767).astype(np.int16).tobytes(), check=True)
+        o = data[sid].setdefault('options', {}); o['o1'] = {'src': src, 'ms': round(len(y) * 1000 / SR), 'ref': list(ref)}
+        data[sid]['options'] = dict(sorted(o.items())); print(sid, 'o1', o['o1']['ms'])
+
+
+# الخيار الأول في هذه الحكايات لفظه آية: (سورة، آية، أول كلمة، آخر كلمة)
+OPTIONS = {'ghar-thawr': (9, 40, 20, 22), 'ibrahim-alnar': (3, 173, 13, 16), 'musa-alasa': (26, 62, 3, 6), 'ishaq-alzaytuna': (11, 73, 1, 4),
+           'jannatayn-alnahr': (18, 39, 5, 11), 'qarun-almafatih': (28, 80, 5, 11), 'qarya-alhimar': (2, 259, 67, 73), 'sabt-alhitan': (7, 164, 16, 20)}
 
 
 def main(ids):
     path = ROOT / 'content/voice.json'
     data = json.load(open(path))
+    save = lambda: path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('],"', '],\n"') + '\n')
+    if ids == ['options']: options(data); save(); return
     stories = {s['id']: s for s in json.load(open(ROOT / 'content/stories.json'))['stories']}
-    for sid in ids or [k for k in data if not k.startswith('_')]:
+    for sid in dict.fromkeys(i.split('/')[0] for i in ids) or [k for k in data if not k.startswith('_')]:
         st, entry, done = stories[sid], data[sid], 0
+        sid_key = [i for i in ids if i.startswith(sid + '/')]
         clips = [(f's{i + 1}', c, st['scenes'][i]['text']) for i, c in enumerate(entry['scenes'])]
         if entry.get('choice'): clips.append(('q', entry['choice'], st['choice']['question']))
         if entry.get('lesson'): clips.append(('lesson', entry['lesson'], st['lesson']))
         for key, clip, text in clips:
-            done += process(sid, key, clip, text)
+            if f'{sid}/{key}' in sid_key and 'recite' in clip: done += redo(sid, key, clip, text)
+            elif not sid_key: done += process(sid, key, clip, text)
         if done:
             entry['recite'] = QARI
             path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('],"', '],\n"') + '\n')
