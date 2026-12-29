@@ -1,23 +1,31 @@
 // «سمّعني»: يسمع القارئ من المايك ويمرّر صوته أولًا بأول إلى عامل التسميع في الخلفية (worker.js).
 // الصوت لا يغادر الجهاز ولا يُحفظ: يُمرَّر إلى النموذج ثم يُرمى.
-const MODEL = new URL('../../assets/tajweed/stream3.onnx', import.meta.url).href;
-const TOTAL = 23182696, CACHE = 'siraj-asr-5';
-export const MODEL_MB = Math.round(TOTAL / 1048576);
+// محركات السمع الثلاثة في نسخة التجربة: لكلٍّ عامله وذاكرته، والواجهة واحدة
+const at = p => new URL(p, import.meta.url).href;
+const ENGINES = {
+  tilawa: { bytes: 41697156, cache: 'tilawa-models-v6', files: 3 },
+  muaalem: { bytes: 121379668, cache: 'siraj-asr-muaalem-1', files: 2 },
+  siraj: { bytes: 23182696, cache: 'siraj-asr-5', files: 1, url: at('../../assets/tajweed/stream3.onnx') },
+};
+export const engines = Object.keys(ENGINES);
+export const sizeOf = id => Math.round(ENGINES[id].bytes / 1048576);
 
 export const supported = () => !!(navigator.mediaDevices?.getUserMedia && window.Worker && window.WebAssembly && window.caches && window.isSecureContext);
 
-let worker = null, ready = null, progressFn = null, listenFn = null, seq = 0;
+let worker = null, ready = null, using = null, progressFn = null, listenFn = null, seq = 0;
 const flushes = new Map();
 
 /** هل النموذج محفوظ في الجهاز من قبل؟ (فلا يُسأل الأهل عن التحميل مرة أخرى) */
-export async function isCached() { try { return !!(await (await caches.open(CACHE)).match(MODEL)); } catch { return false; } }
+export async function isCached(id) { try { const e = ENGINES[id]; return (await (await caches.open(e.cache)).keys()).length >= e.files; } catch { return false; } }
 
-/** يجهّز العامل والنموذج مرة واحدة في الجلسة كلها */
-export function prepare(onProgress) {
-  progressFn = onProgress;
-  if (ready) return ready;
-  worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-  ready = new Promise((res, rej) => {
+/** يجهّز عامل المحرك المختار ونموذجه مرة واحدة؛ وتغيير المحرك يغلق الأول فلا يبقى نموذجان في الذاكرة */
+export function prepare(id, onProgress) {
+  if (using === id) progressFn = onProgress || progressFn;
+  if (ready && using === id) return ready;
+  worker?.terminate(); flushes.forEach(f => f()); flushes.clear();
+  progressFn = onProgress; using = id; const e = ENGINES[id];
+  const w = worker = id === 'muaalem' ? new Worker(new URL('./muaalem-worker.js', import.meta.url)) : id === 'tilawa' ? new Worker(new URL('./tilawa-worker.js', import.meta.url), { type: 'module' }) : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  const mine = ready = new Promise((res, rej) => {
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') progressFn?.(data.done / data.total, data.stage);
       else if (data.type === 'ready') res();
@@ -27,15 +35,15 @@ export function prepare(onProgress) {
     };
     worker.onerror = e => rej(new Error(e.message || 'worker'));
   });
-  ready.catch(() => { worker?.terminate(); worker = null; ready = null; });
-  worker.postMessage({ type: 'load', url: MODEL, total: TOTAL });
-  return ready;
+  mine.catch(() => { w.terminate(); if (worker === w) worker = ready = using = null; });
+  w.postMessage({ type: 'load', url: e.url, total: e.bytes });
+  return mine;
 }
 
 /** يبدأ متابعة سورة: words [{d, k, u}]، at أول كلمة، before كلمات البسملة، on(نتيجة) */
 export function begin(words, at, before, pages, chosen, on) { listenFn = on; worker.postMessage({ type: 'begin', words, at, before, pages, chosen }); }
 export const seek = (at, chosen) => worker?.postMessage({ type: 'seek', at, chosen });
-export function end() { listenFn = null; }
+export function end() { listenFn = null; if (using === 'tilawa') worker?.postMessage({ type: 'stop' }); }
 const feed = x => worker?.postMessage({ type: 'pcm', x }, [x.buffer]);
 /** cut: قُطع الاستماع والقارئ يتكلم (لمس الشاشة)، فليس وقفًا منه على الكلمة */
 const breath = (cut = false) => worker?.postMessage({ type: 'end', cut });

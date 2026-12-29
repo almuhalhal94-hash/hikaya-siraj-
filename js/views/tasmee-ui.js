@@ -88,10 +88,9 @@ export function tasmee(ctx) {
     const asr = await import('../asr/tasmee.js');
     if (!asr.supported()) { ctx.flash(t.rec_unsupported); return; }
     engine = asr;
-    const cached = await asr.isCached();
-    if (cached) asr.prepare().catch(() => {}); // يُجهَّز والقارئ يختار
-    if (!(await choose(asr, cached)) || !alive) return;
-    try { await Promise.all([asr.prepare(), words || loadWords()]); } catch { ctx.flash(t.rec_fail); return; }
+    const id = await choose(asr, new Set((await Promise.all(asr.engines.map(async x => await asr.isCached(x) && x))).filter(Boolean)));
+    if (!id || !alive) return;
+    try { await Promise.all([asr.prepare(id), words || loadWords()]); } catch { ctx.flash(t.rec_fail); return; }
     ctx.stopAudio(); hush();
     on = true; root.classList.add('is-rec'); root.classList.toggle('is-blind', blind); panel.hidden = false; hint.hidden = !blind;
     picked = chosen; p = top = Math.max(0, first(n, startAyah));
@@ -100,10 +99,11 @@ export function tasmee(ctx) {
     await listen();
   }
 
-  function choose(asr, cached) {
+  /** يعيد المحرك المختار بعد تجهيزه. have: ما حُمّل من قبل */
+  function choose(asr, have) {
     return new Promise(res => {
-      const pref = { mode: 'see', tajweed: true, ...store.state.recite };
-      const body = html(`<div class="qr-how"><h2></h2><div class="qr-how__modes" role="radiogroup">
+      const pref = { mode: 'see', tajweed: true, engine: asr.engines[0], ...store.state.recite };
+      const body = html(`<div class="qr-how"><h2></h2><p class="qr-how__trial"></p><div class="qr-how__eng" role="radiogroup"></div><p class="qr-how__note"></p><div class="qr-how__modes" role="radiogroup">
           <button type="button" role="radio" data-m="blind">${VEIL}<b></b><small></small></button><button type="button" role="radio" data-m="see">${EYE}<b></b><small></small></button></div>
         <label class="qr-how__tj"><input type="checkbox"><span><b></b><small></small></span></label>
         <ul class="qr-dl__list"></ul><div class="qr-dl__bar" hidden><i></i></div><p class="qr-dl__state" aria-live="polite"></p><button type="button" class="btn qr-dl__go"></button></div>`);
@@ -116,18 +116,33 @@ export function tasmee(ctx) {
       const paint = () => body.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.m === pref.mode)));
       paint();
       $('.qr-how__tj b').textContent = t.rec_tj_on; $('.qr-how__tj small').textContent = t.rec_tj_p; $('.qr-how__tj input').checked = pref.tajweed;
-      [cached ? null : fill(t.rec_size, { mb: num(asr.MODEL_MB) }), t.rec_private, t.rec_honest].filter(Boolean).forEach(x => { const li = document.createElement('li'); li.textContent = x; $('.qr-dl__list').append(li); });
       const go = $('.qr-dl__go'), bar = $('.qr-dl__bar'), st = $('.qr-dl__state');
-      go.textContent = cached ? t.rec_start : t.rec_get;
+      $('.qr-how__trial').textContent = t.rec_trial;
+      asr.engines.forEach(id => {
+        const x = t.rec_engines[id], b = html('<button type="button" role="radio"><b></b><i></i><small></small></button>');
+        b.dataset.e = id; b.querySelector('b').textContent = x.name; b.querySelector('i').textContent = x.by; b.querySelector('small').textContent = have.has(id) ? '✓' : fill(t.rec_mb, { mb: num(asr.sizeOf(id)) });
+        b.addEventListener('click', () => { if (go.disabled) return; sfx.tap(); pref.engine = id; pick(); });
+        $('.qr-how__eng').append(b);
+      });
+      // تنبيه المحرك المختار يظهر قبل البدء كل مرة، ومعه رخصته
+      const pick = () => {
+        const id = pref.engine, x = t.rec_engines[id], cached = have.has(id);
+        body.querySelectorAll('[data-e]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.e === id)));
+        $('.qr-how__note').textContent = x.note; $('.qr-dl__list').replaceChildren();
+        [cached ? null : fill(t.rec_size, { mb: num(asr.sizeOf(id)) }), t.rec_private, x.rights].filter(Boolean).forEach(y => { const li = document.createElement('li'); if (y === x.rights) { const a = document.createElement('a'); a.href = x.license; a.target = '_blank'; a.rel = 'noopener'; a.textContent = y; li.append(a); } else li.textContent = y; $('.qr-dl__list').append(li); });
+        go.textContent = cached ? t.rec_start : t.rec_get; st.textContent = ''; bar.hidden = true;
+      };
+      if (!asr.engines.includes(pref.engine)) pref.engine = asr.engines[0];
+      pick(); if (have.has(pref.engine)) asr.prepare(pref.engine).catch(() => {}); // يُجهَّز والقارئ يختار
       let settled = false;
       const close = ctx.sheet(body, () => { if (!settled) { settled = true; res(false); } });
       go.addEventListener('click', async () => {
         sfx.tap(); go.disabled = true; pref.tajweed = $('.qr-how__tj input').checked;
         store.set({ recite: pref }); blind = pref.mode === 'blind'; strict = pref.tajweed;
-        if (!cached) bar.hidden = false; else st.textContent = t.rec_init;
+        const id = pref.engine; if (!have.has(id)) bar.hidden = false; else st.textContent = t.rec_init;
         try {
-          await Promise.all([asr.prepare((f, stage) => { bar.firstElementChild.style.width = `${Math.round(f * 100)}%`; st.textContent = stage === 'init' ? t.rec_init : fill(t.rec_progress, { p: num(Math.round(f * 100)) }); }), words || loadWords()]);
-          if (settled) return; settled = true; close(); res(true);
+          await Promise.all([asr.prepare(id, (f, stage) => { bar.firstElementChild.style.width = `${Math.round(f * 100)}%`; st.textContent = stage === 'init' ? t.rec_init : fill(t.rec_progress, { p: num(Math.round(f * 100)) }); }), words || loadWords()]);
+          if (settled) return; settled = true; close(); res(id);
         } catch { st.textContent = t.rec_fail; go.disabled = false; go.textContent = t.rec_retry; }
       });
     });
@@ -214,13 +229,14 @@ export function tasmee(ctx) {
         new Set([...(had || []), ...x.notes].map(y => y.w)).forEach(i => i !== x.w && paint(i));
       } else if (x.near || prev?.s !== 'ok') { // آخر قراءة هي المعتبرة إن كان الخطأ بيّنًا؛ وما لم يتضح لا يُلغي قراءة صحيحة
         wst.set(x.w, { s: 'err', fix: x.fix }); notes.delete(x.w); paint(x.w);
-        if (x.near && x.fix && !x.sent) wrong.push(x);
+        if (x.near && !x.sent && (x.fix || x.tell)) wrong.push(x);
       }
     });
     fixedAll += fixed;
     if (fixed) setSay(fill(t.rec_fixed, { n: num(fixed) }), 2500);
     if (fresh.length) { const y = fresh[fresh.length - 1]; setSay(`${rules[y.c].name}: ${fix(y)[1]} ﴿${txt(words[y.w])}﴾`, 3800); }
-    if (wrong.length) { const x = wrong[wrong.length - 1]; setSay(`${mistake(x.fix)[1]} ﴿${txt(words[x.w])}﴾`, 5000); }
+    const again = list.filter(x => x.ask?.t === 'say'); if (again.length && !wrong.length) setSay(`${t.rec_say_again} ﴿${txt(words[again[again.length - 1].w])}﴾`, 3500);
+    if (wrong.length) { const x = wrong[wrong.length - 1]; setSay(`${t.rec_close} ${mistake(x.fix)[1]} ﴿${txt(words[x.w])}﴾`, 5000); }
   }
   const follow = i => { const w = words[i]; if (ayahOf(w) !== target && leafAt(w) >= page()) { target?.classList.remove('is-target'); target = ayahOf(w); target.classList.add('is-target'); show(w); } };
 
@@ -244,7 +260,7 @@ export function tasmee(ctx) {
   };
 
   /** كلمة لم يتبيّن نطقها: أي حركة أو حرف يوضّحه */
-  const asking = f => fill(t.rec_ask, { what: f.t === 'drop' ? fill(t.rec_ask_l, { on: ON[f.on] ?? f.on }) : fill(t.rec_ask_v, { h: t.harakat[HARAKA[f.want]], on: ON[f.on] ?? f.on }) });
+  const asking = f => f.t === 'say' ? t.rec_say_again : fill(t.rec_ask, { what: f.t === 'drop' ? fill(t.rec_ask_l, { on: ON[f.on] ?? f.on }) : fill(t.rec_ask_v, { h: t.harakat[HARAKA[f.want]], on: ON[f.on] ?? f.on }) });
 
   // غيبًا: تلميح يكشف الكلمة التالية لحظة
   hint.addEventListener('click', () => { sfx.tap(); let i = p; while (words[i]?.pre) i++; if (i >= words.length) return; const el = elOf(i); el.classList.add('is-peek'); setTimeout(() => el.classList.remove('is-peek'), 1600); });
@@ -324,6 +340,7 @@ export function tasmee(ctx) {
       list.slice(0, 12).forEach(i => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt(words[i]); b.addEventListener('click', () => { close(); show(words[i]); openFix(i); }); box.querySelector('span').append(b); });
       body.querySelector('.qr-sum__tj').before(box);
     }
+    const care = document.createElement('p'); care.className = 'qr-how__note'; care.textContent = t.rec_engines[store.state.recite.engine].note; body.querySelector('.qr-sum__btns').before(care);
     body.querySelector('.qr-sum__again').textContent = t.rec_again;
     body.querySelector('.qr-sum__close').textContent = t.rec_review;
     close = ctx.sheet(body);

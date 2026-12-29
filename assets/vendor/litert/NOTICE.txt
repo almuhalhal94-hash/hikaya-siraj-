@@ -1,0 +1,4 @@
+LiteRT.js (@litertjs/core 2.6.0, @litertjs/wasm-utils). Copyright Google LLC.
+Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+Source: https://github.com/google-ai-edge/LiteRT
+Changes: the JavaScript modules were bundled into one file (core.js) for Siraj. The .wasm files are unchanged.

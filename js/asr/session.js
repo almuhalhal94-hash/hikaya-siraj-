@@ -18,8 +18,8 @@ const bones = s => s.replace(/[َُِاۥۦڇٲ۪ـؙۜ]/g, '').replace(/ں/g, '
 const apart = (a, b) => { if (Math.abs(a.length - b.length) > 1) return 9; let p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const r = [i]; for (let j = 1; j <= b.length; j++) r[j] = Math.min(p[j] + 1, r[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = r; } return p[b.length]; };
 
 export class Session {
-  /** run: تشغيل النموذج كما في ear.js، emit(رسالة) */
-  constructor(run, emit) { this.emit = emit; this.mel = new MelStream(); this.ear = new Ear(run); this.gen = 0; this.busy = false; this.gap = STEP; this.load = 0; }
+  /** run: تشغيل النموذج كما في ear.js، emit(رسالة)، kit: {mel, ear} أذن أخرى (muaalem-ear.js) */
+  constructor(run, emit, kit = null) { this.emit = emit; this.mel = kit?.mel || new MelStream(); this.ear = kit?.ear || new Ear(run); this.gen = 0; this.busy = false; this.gap = STEP; this.load = 0; }
 
   /** words: كلمات الصفحات [{d, k, u، pre: بسملة بين سورتين لا تُحاسب}] بالترتيب (k رقم الآية، ولا يتكرر بين السور)، at: أول كلمة تُنتظر، before: بسملة أول سورة */
   /** chosen: لمس القارئ الآية بنفسه، وإلا فهو يبدأ من حيث شاء من الصفحة. pages: أول كلمة في كل صفحة من صفحات المصحف. لا يُبحث عن القراءة خارج الصفحة المفتوحة، فلا يقفز بين المتشابهات */
@@ -100,7 +100,7 @@ export class Session {
     this.emit({ type: 'seeking', times: this.stuck, at: this.at - this.pre });
   }
 
-  forget(f) { this.mel.drop(f); this.ear.drop(f); this.off += f / 100; }
+  forget(f) { if (this.ear.hop) f -= f % 4; this.mel.drop(f); this.ear.drop(f); this.off += f / 100; }
 
   push(x) { this.inbox?.push(x); return this.pump(); }
   /** سكت القارئ: يُحكم على ما بقي */
@@ -124,11 +124,11 @@ export class Session {
   async step(final) {
     const gen = this.gen, { mel, ear, W, pre } = this, now = this.off + mel.n / RATE, t0 = performance.now();
     if (now < 0.25) { if (final) this.breath(); return; }
-    const r = await ear.read(mel);
+    const r = await ear.read(mel, final);
     if (gen !== this.gen) return;
     const ms = performance.now() - t0; this.gap = Math.max(BRISK, Math.min(STEP, ms / 500)); // الجهاز السريع يقرأ أكثر من غيره
     this.load = this.load * 0.8 + ms * 0.2; if (this.load > 320) ear.lean = true; else if (this.load < 180) ear.lean = false;
-    const S = { ...decodeFrames(r.lp, r.tf, r.T, this.off, this.skip), words: W, cut: final && this.cut };
+    const S = { ...decodeFrames(r.lp, r.tf, r.T, this.off, this.skip, ear.hop), words: W, cut: final && this.cut };
     let found = this.locate(S.heard, final);
     if (final && found.hold && !this.hits) found = this.alone(S.heard) || found;
     const { visits } = found; let { hold } = found;

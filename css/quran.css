@@ -318,3 +318,14 @@
 .qr__bar .qr__done.is-done { background: linear-gradient(180deg, #ffe6a3, #e5b65a); color: #3a2a05; }
 .qr__bar .qr__done.is-done svg { color: #8a5a10; }
 .qr-head, .qr__bism { scroll-margin-top: 12px; }
+
+/* نسخة التجربة: اختيار محرك السمع وتنبيهه */
+.qr-how__trial { margin: -6px 0 10px; font-size: .92rem; color: var(--teal-soft); }
+.qr-how__eng { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.qr-how__eng button { display: grid; justify-items: center; align-content: space-between; gap: 2px; min-width: 0; padding: 10px 6px; border-radius: 18px; font: inherit; color: var(--cream); background: rgba(30, 60, 107, .5); border: 2px solid rgba(255, 215, 122, .22); cursor: pointer; }
+.qr-how__eng b { font-size: 1rem; line-height: 1.35; }
+.qr-how__eng i { font-style: normal; font-size: .8rem; color: #c6d3ec; }
+.qr-how__eng small { font-size: .82rem; color: var(--gold); }
+.qr-how__eng button[aria-checked="true"] { border-color: var(--teal); background: rgba(20, 110, 104, .55); box-shadow: 0 0 0 3px rgba(95, 214, 200, .25); }
+.qr-how__note { margin: 0 0 12px; padding: 10px 14px; border-radius: 16px; font-size: 1rem; line-height: 1.75; color: var(--cream); background: rgba(255, 215, 122, .12); }
+.qr-dl__list a { color: inherit; text-underline-offset: 3px; }
