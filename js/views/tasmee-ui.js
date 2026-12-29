@@ -158,6 +158,14 @@ export function tasmee(ctx) {
     clearTimeout(rest); clearLine(); picked = chosen; p = i; fixMode = false; engine.seek(i, chosen); toast = 0; nowAyah();
   }
 
+  /** يرجع إلى آية ليعيدها: ينتقل الموضع إليها والمايك يستمع، ولو كان موقوفًا أو كان القارئ قد أنهى */
+  async function redo(m, k) {
+    if (first(m, k) < 0) return;
+    summed = false; moveTo(m, k, true); show(words[p]);
+    if (!listening) await listen();
+    if (listening) setSay(fill(t.rec_redo_now, { a: num(k + 1) }), 3500);
+  }
+
   let target = null;
   function nowAyah() {
     if (fixMode) { setSay(t.rec_fix_now); return; }
@@ -245,7 +253,7 @@ export function tasmee(ctx) {
   root.addEventListener('click', e => {
     if (!on) return;
     const el = e.target.closest('.qr-w.is-err, .qr-w.is-miss, .qr-w.is-ask, .qr-w.is-tj');
-    if (!el) { const ay = e.target.closest('.qr-ayah, .qr-other'); if (ay) { e.stopPropagation(); sfx.tap(); moveTo(Number(ay.dataset.s || n), Number(ay.dataset.k), true); } return; } // لمس آية: التسميع من عندها
+    if (!el) { const ay = e.target.closest('.qr-ayah, .qr-other'); if (ay) { e.stopPropagation(); sfx.tap(); redo(Number(ay.dataset.s || n), Number(ay.dataset.k)); } return; } // لمس آية: التسميع من عندها
     e.stopPropagation();
     const ay = el.closest('.qr-ayah, .qr-other'), m = Number(ay.dataset.s || n), k = Number(ay.dataset.k), u = [...ay.querySelectorAll('.qr-w')].indexOf(el);
     openFix(words.findIndex(w => w.s === m && w.k === k && w.u === u));
@@ -254,7 +262,7 @@ export function tasmee(ctx) {
   function openFix(i) {
     const { s: m, k, u } = words[i], ayah = ctx.textOf(m)[k], st = wst.get(i), mine = st.s === 'ok' ? allNotes().filter(x => x.w === i) : [];
     pauseListen();
-    const body = html(`<div class="qr-fix"><p class="qr-fix__w" dir="rtl"></p><div class="qr-fix__list"></div><button type="button" class="btn qr-fix__play"></button><button type="button" class="qr__opt qr-fix__all"></button><p class="qr-fix__msg" aria-live="polite"></p><p class="qr-fix__lbl qr-fix__ay"></p><p class="qr-fix__ayah" dir="rtl"></p></div>`);
+    const body = html(`<div class="qr-fix"><p class="qr-fix__w" dir="rtl"></p><div class="qr-fix__list"></div><button type="button" class="btn qr-fix__redo"></button><button type="button" class="qr__opt qr-fix__play"></button><button type="button" class="qr__opt qr-fix__all"></button><p class="qr-fix__msg" aria-live="polite"></p><p class="qr-fix__lbl qr-fix__ay"></p><p class="qr-fix__ayah" dir="rtl"></p></div>`);
     const $ = q => body.querySelector(q);
     $('.qr-fix__w').textContent = ayah[u];
     const card = (name, color, did, right, code) => {
@@ -277,7 +285,10 @@ export function tasmee(ctx) {
     const play = (a, b) => { $('.qr-fix__msg').textContent = ''; sayWords(m, k + 1, a, b, ayah.length).catch(() => { $('.qr-fix__msg').textContent = navigator.onLine === false ? t.offline : t.no_audio; }); };
     $('.qr-fix__play').addEventListener('click', () => play(u, to));
     $('.qr-fix__all').addEventListener('click', () => play());
-    ctx.sheet(body, () => { hush(); setSay(t.rec_after_listen, 4000); });
+    let again = false;
+    const close = ctx.sheet(body, () => { hush(); if (!again) setSay(t.rec_after_listen, 4000); });
+    $('.qr-fix__redo').textContent = fill(t.rec_redo, { a: num(k + 1) });
+    $('.qr-fix__redo').addEventListener('click', () => { sfx.tap(); again = true; close(); redo(m, k); });
   }
 
   function finish() {
@@ -306,10 +317,11 @@ export function tasmee(ctx) {
         list.slice(0, 6).forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt(words[x.w]); b.addEventListener('click', () => { close(); show(words[x.w]); openFix(x.w); }); li.querySelector('span').append(b); });
         box.querySelector('ul').append(li);
       });
-    } else if (strict && total) { const s = document.createElement('p'); s.className = 'qr-sum__p'; s.textContent = t.rec_sum_ok; body.querySelector('.qr-sum__btns').before(s); }
-    if (asks.length) {
-      const box = html('<div class="qr-sum__tj"><h3></h3><ul><li><span></span></li></ul></div>'); box.querySelector('h3').textContent = t.rec_ask_p;
-      asks.slice(0, 12).forEach(i => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt(words[i]); b.addEventListener('click', () => { close(); show(words[i]); openFix(i); }); box.querySelector('span').append(b); });
+    } else if (strict && total && !stats.err) { const s = document.createElement('p'); s.className = 'qr-sum__p'; s.textContent = t.rec_sum_ok; body.querySelector('.qr-sum__btns').before(s); }
+    for (const [list, title] of [[[...wst].filter(([, v]) => v.s === 'err').map(([i]) => i).sort((a, b) => a - b), t.rec_err_p], [asks, t.rec_ask_p]]) {
+      if (!list.length) continue;
+      const box = html('<div class="qr-sum__tj"><h3></h3><ul><li><span></span></li></ul></div>'); box.querySelector('h3').textContent = title;
+      list.slice(0, 12).forEach(i => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt(words[i]); b.addEventListener('click', () => { close(); show(words[i]); openFix(i); }); box.querySelector('span').append(b); });
       body.querySelector('.qr-sum__tj').before(box);
     }
     body.querySelector('.qr-sum__again').textContent = t.rec_again;

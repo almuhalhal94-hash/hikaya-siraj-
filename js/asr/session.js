@@ -104,7 +104,7 @@ export class Session {
 
   push(x) { this.inbox?.push(x); return this.pump(); }
   /** سكت القارئ: يُحكم على ما بقي */
-  end() { this.inbox?.push(null); return this.pump(); }
+  end(cut = false) { this.inbox?.push(cut ? 'cut' : null); return this.pump(); }
 
   async pump() {
     if (this.busy || !this.W) return;
@@ -112,7 +112,7 @@ export class Session {
     try {
       for (;;) {
         let final = false;
-        while (this.inbox.length && !final) { const x = this.inbox.shift(); if (x) { this.mel.push(x); this.seen += x.length / RATE; } else final = true; }
+        while (this.inbox.length && !final) { const x = this.inbox.shift(); this.cut = x === 'cut'; if (x && !this.cut) { this.mel.push(x); this.seen += x.length / RATE; } else final = true; }
         if (!final && this.seen < this.gap) break;
         this.seen = 0; await this.step(final);
       }
@@ -128,7 +128,7 @@ export class Session {
     if (gen !== this.gen) return;
     const ms = performance.now() - t0; this.gap = Math.max(BRISK, Math.min(STEP, ms / 500)); // الجهاز السريع يقرأ أكثر من غيره
     this.load = this.load * 0.8 + ms * 0.2; if (this.load > 320) ear.lean = true; else if (this.load < 180) ear.lean = false;
-    const S = { ...decodeFrames(r.lp, r.tf, r.T, this.off, this.skip), words: W };
+    const S = { ...decodeFrames(r.lp, r.tf, r.T, this.off, this.skip), words: W, cut: final && this.cut };
     let found = this.locate(S.heard, final);
     if (final && found.hold && !this.hits) found = this.alone(S.heard) || found;
     const { visits } = found; let { hold } = found;

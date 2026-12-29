@@ -177,7 +177,8 @@
 .qr-dl__bar { height: 12px; border-radius: 8px; background: rgba(255, 255, 255, .1); overflow: hidden; margin-bottom: 8px; }
 .qr-dl__bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--teal), var(--gold)); transition: width .2s; }
 .qr-dl__state { min-height: 1.4em; margin-bottom: 10px; color: var(--cream); }
-.qr-dl__go, .qr-fix__play, .qr-sum__again { width: 100%; }
+.qr-dl__go, .qr-fix__redo, .qr-fix__play, .qr-sum__again { width: 100%; }
+.qr-fix__play { margin-top: 8px; }
 .qr-fix__lbl { color: var(--teal-soft); margin-bottom: 4px; }
 .qr-fix__w { font-family: 'Uthmanic Hafs', 'Amiri Quran', 'Noto Naskh Arabic', serif; font-size: 2.2rem; color: var(--gold); text-align: center; margin: 6px 0 14px; }
 .qr-fix__ayah { font-family: 'Uthmanic Hafs', 'Amiri Quran', 'Noto Naskh Arabic', serif; font-size: 1.35rem; line-height: 2.2; margin-bottom: 14px; }
